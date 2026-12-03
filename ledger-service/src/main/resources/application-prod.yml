@@ -1,0 +1,11 @@
+# Production: every secret and host comes from the environment, nothing is hard-coded.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+management:
+  endpoint:
+    health:
+      show-details: never

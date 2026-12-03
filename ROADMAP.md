@@ -1,0 +1,173 @@
+# Ledger & Settlement Reconciliation Engine — Build Roadmap
+
+Goal: build a fintech-grade double-entry ledger and reconciliation engine, piece by piece,
+understanding every part. One milestone ≈ one to three Claude Code sessions.
+
+Tick boxes as you go. Never start a milestone until the previous one's "Done when" is true.
+
+---
+
+## How every milestone runs (the loop)
+
+1. **Learn first (no code).** Start a fresh session (`/clear`) and run `/milestone <N>`.
+   Claude explains the concepts, then asks you 3–5 questions. Answer them before moving on.
+2. **Plan.** Switch to plan mode (Shift+Tab) and ask for a plan for the milestone.
+   Read it, push back, change it. Nothing is written until you approve.
+3. **Build in small steps.** One class / one endpoint / one test at a time.
+   You write the "core logic" pieces marked ✍️ yourself; Claude reviews them.
+   Claude can write boilerplate (DTOs, config, migrations) — but you read every diff.
+4. **Test.** `mvn verify` must be green. Break something on purpose and watch a test catch it.
+5. **Explain it back.** Ask Claude: "Quiz me on what we just built." Fix your gaps.
+6. **Log & commit.** Add 5–10 lines to `docs/learning-log.md` (what you learned, what confused you,
+   one design decision and why). Commit with a clear message. Then `/clear`.
+
+---
+
+## Phase 0 — Foundation
+
+### M0. Project setup
+- **Learn:** Maven multi-module projects, Spring Boot auto-configuration, Docker Compose basics,
+  why Flyway instead of `ddl-auto`.
+- **Build:**
+  - Install JDK 21, Maven, Docker Desktop, Node (later), Git. Create GitHub repo.
+  - Generate project from start.spring.io (latest stable Spring Boot 3.x/4.x — check the site).
+  - Modules: `common`, `ledger-service`, `recon-service` (dashboard + infra come later).
+  - `docker-compose.yml`: PostgreSQL, Kafka (KRaft mode, no Zookeeper), Redis, Kafka UI.
+  - Each service: health endpoint, Flyway baseline migration, `application.yml` per profile.
+  - Copy `CLAUDE.md` and `.claude/commands/` from this pack into the repo root.
+- **Done when:** `docker compose up` + both services start; `/actuator/health` is UP; first commit pushed.
+
+---
+
+## Phase 1 — The ledger (correctness first)
+
+### M1. Double-entry data model
+- **Learn:** double-entry accounting (debit/credit, asset vs liability accounts), why money is
+  stored as `BIGINT` paise / `BigDecimal` never `double`, immutable journals.
+- **Build:**
+  - Tables: `accounts`, `journal_entries`, `postings` (entry_id, account_id, direction, amount, currency).
+  - ✍️ Domain rule: an entry is valid only if Σdebits == Σcredits per currency and has ≥ 2 postings.
+  - `POST /entries`, `GET /accounts/{id}/balance`, `GET /accounts/{id}/postings`.
+  - Account types for a payment flow: `customer_payable`, `merchant_payable`, `pg_fees`,
+    `gst_payable`, `bank_settlement_clearing`.
+- **Done when:** unit tests reject unbalanced entries; one full payment (capture → fee → GST → merchant)
+  posts correctly and balances are right.
+
+### M2. Idempotency & concurrency
+- **Learn:** idempotency keys, isolation levels, `SELECT … FOR UPDATE` vs optimistic locking (`@Version`),
+  the "hot account" problem, lost updates.
+- **Build:**
+  - `Idempotency-Key` header → stored with request hash; replay returns the original response.
+  - ✍️ Choose a locking strategy and write an ADR (`docs/adr/0001-locking.md`) explaining why.
+  - Balance snapshots table so balance reads don't scan all postings.
+  - Testcontainers test: 500 concurrent threads posting to the same account → final balance exact.
+- **Done when:** concurrency test passes 10 runs in a row; duplicate requests never double-post.
+
+### M3. Property-based tests for ledger invariants
+- **Learn:** property-based testing (jqwik), invariants vs examples.
+- **Build:** ✍️ properties: "sum of all balances is always zero", "replaying the journal rebuilds
+  identical balances", "no entry is ever modified after commit".
+- **Done when:** jqwik runs 1000+ generated scenarios green.
+
+---
+
+## Phase 2 — Getting data in
+
+### M4. Payment events from Kafka
+- **Learn:** consumer groups, partitions & ordering keys, at-least-once delivery, idempotent consumers,
+  dead-letter topics, the Transactional Outbox (you used it in the gateway — now on the consumer side).
+- **Build:**
+  - Event schema: `PaymentCaptured`, `RefundProcessed`, `ChargebackRaised` (version field included).
+  - If your payment gateway isn't wired yet, build a small **event simulator** that produces realistic traffic.
+  - `ledger-service` consumes events → posts journal entries; dedupe on event ID; DLQ after N retries.
+  - Ledger publishes `EntryPosted` via outbox for `recon-service`.
+- **Done when:** kill the consumer mid-stream, restart it, and balances are still exact.
+
+### M5. Bank settlement file ingestion
+- **Learn:** how settlements really work (T+1, net of MDR + GST, batched payouts, late refunds),
+  Spring Batch (jobs, steps, chunk processing, restartability).
+- **Build:**
+  - ✍️ **Fake bank file generator**: from simulator data, produce settlement CSVs with realistic messiness —
+    fee deductions, rounding, batching many txns into one payout, missing rows, duplicates, delayed rows,
+    reference formats that differ from yours.
+  - Spring Batch job: read CSV → validate → store in `settlement_lines` (raw + normalized).
+  - Job is restartable: crash it halfway, restart, no duplicate lines.
+  - Bonus: ISO 20022 `camt.053` XML reader.
+- **Done when:** a 100k-line file imports; a forced crash + restart produces identical results.
+
+---
+
+## Phase 3 — The reconciliation engine (the heart)
+
+### M6. Matching v1 — exact matching
+- **Learn:** reconciliation states, recon runs as first-class objects, matching as a pipeline of rules.
+- **Build:**
+  - `recon_runs`, `match_results` (matched / unmatched_internal / unmatched_bank / duplicate).
+  - ✍️ Rule 1: exact match on normalized reference + amount.
+  - `POST /recon-runs` (date range), `GET /recon-runs/{id}/summary`.
+- **Done when:** on clean generated data, 100% match; known injected issues show up as unmatched.
+
+### M7. Matching v2 — fuzzy & one-to-many
+- **Learn:** tolerance matching, expected-fee calculation, subset matching and why it explodes
+  combinatorially (and how to bound it).
+- **Build:**
+  - ✍️ Rule 2: amount within expected MDR + GST tolerance, date window ±N days.
+  - ✍️ Rule 3: one bank payout ↔ many internal txns (group by merchant + settlement date first).
+  - Rule ordering + confidence score per match; every match records *which rule* matched it.
+- **Done when:** match rate on messy generated data is measured and reported per rule.
+
+### M8. Breaks, adjustments & maker-checker
+- **Learn:** Spring Security with JWT + roles, maker-checker (four-eyes) controls, audit trails.
+- **Build:**
+  - Break queue API: list / filter / assign / comment.
+  - Roles: `OPS_MAKER`, `OPS_CHECKER`, `ADMIN`. Maker proposes an adjustment; a *different*
+    checker approves; only then does it post to the ledger.
+  - ✍️ Rule: a user can never approve their own adjustment (enforced in the domain, not just the UI).
+  - Append-only audit log of every action.
+- **Done when:** security tests prove each role can only do what it should.
+
+---
+
+## Phase 4 — UI & AI
+
+### M9. Ops dashboard (React + TypeScript)
+- **Build:** recon run summary (match rate per rule), break queue with filters, break detail
+  (internal vs bank side-by-side), adjustment approval screen. Login with roles.
+- **Done when:** you can run a full recon and resolve a break end-to-end from the browser.
+
+### M10. AI break classifier (Spring AI + Ollama)
+- **Learn:** Spring AI, structured output, prompt design, building a small eval set.
+- **Build:**
+  - For each break, send both sides + context → model returns JSON constrained to a schema:
+    `{ category: enum[MDR_DEDUCTION, REFUND_PENDING, DUPLICATE, TIMING, UNKNOWN], confidence, explanation }`.
+  - ✍️ Label 50–100 breaks by hand → measure accuracy. AI only *suggests*; humans still approve.
+- **Done when:** you have an accuracy number and the dashboard shows the suggestion + reason.
+
+---
+
+## Phase 5 — Production-grade
+
+### M11. Observability
+- **Build:** Micrometer metrics (match rate, recon duration, consumer lag, DLQ size),
+  Prometheus + Grafana dashboard, OpenTelemetry tracing across ledger → Kafka → recon, structured JSON logs.
+- **Done when:** you can follow one payment's trace across services in the UI.
+
+### M12. Performance
+- **Build:** generate 1M transactions; time a full recon; profile; fix (batch inserts, indexes,
+  partitioning by date, chunk size). k6 or Gatling load test on the posting API.
+- **Done when:** you have before/after numbers written in `docs/performance.md`.
+
+### M13. Kubernetes & CI/CD
+- **Build:** Dockerfiles (multi-stage), Helm chart, run on minikube/k3d; GitHub Actions:
+  build → test (Testcontainers) → image build.
+- **Done when:** a push to `main` runs the full pipeline green.
+
+### M14. Ship it
+- README with architecture diagram, setup in 3 commands, demo GIF/video, ADRs, performance numbers.
+- Write 3 resume bullets using *your measured numbers*.
+
+---
+
+## Suggested pace
+~2 milestones/week alongside college → ~7–8 weeks. Don't rush M1–M3 and M6–M7; that's where
+interview questions will come from.
