@@ -36,8 +36,8 @@ mentoring me, not as an autopilot.
 
 ## Commands
 - Start infra: `docker compose up -d`
-- Build & test: `mvn verify`
-- Run a service: `mvn -pl ledger-service spring-boot:run`
+- Build & test: `./mvnw verify`
+- Run a service: `./mvnw -pl ledger-service -am spring-boot:run` (`-am` builds `common` too)
 
 ## Docs
 - Architecture decisions: `docs/adr/NNNN-title.md`

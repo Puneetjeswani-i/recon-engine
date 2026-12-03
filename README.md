@@ -17,8 +17,8 @@ Needs JDK 21 and Docker. Maven comes from the wrapper (`./mvnw`).
 ```bash
 docker compose up -d                     # Postgres :5432, Kafka :9092, Redis :6379, Kafka UI :8090
 ./mvnw verify                            # build + tests (Testcontainers starts its own Postgres)
-./mvnw -pl ledger-service spring-boot:run
-./mvnw -pl recon-service spring-boot:run
+./mvnw -pl ledger-service -am spring-boot:run   # -am = also build common, which it depends on
+./mvnw -pl recon-service -am spring-boot:run
 curl localhost:8081/actuator/health
 ```
 

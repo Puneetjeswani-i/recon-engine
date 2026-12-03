@@ -35,7 +35,11 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - `docker-compose.yml`: PostgreSQL, Kafka (KRaft mode, no Zookeeper), Redis, Kafka UI.
   - Each service: health endpoint, Flyway baseline migration, `application.yml` per profile.
   - Copy `CLAUDE.md` and `.claude/commands/` from this pack into the repo root.
-- **Done when:** `docker compose up` + both services start; `/actuator/health` is UP; first commit pushed.
+- **Done when:**
+  - [x] `docker compose up` brings up Postgres, Kafka, Redis and Kafka UI, all healthy
+  - [x] both services start; `/actuator/health` is UP and Flyway applied V1
+  - [x] first commit pushed
+  - [ ] learning-log entry written (you)
 
 ---
 
