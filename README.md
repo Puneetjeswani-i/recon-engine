@@ -1,6 +1,6 @@
 # recon-engine
 
-A double-entry ledger and settlement reconciliation engine, built milestone by milestone. See [ROADMAP.md](ROADMAP.md).
+A double-entry ledger and settlement reconciliation engine, built milestone by milestone
 
 ## Modules
 
