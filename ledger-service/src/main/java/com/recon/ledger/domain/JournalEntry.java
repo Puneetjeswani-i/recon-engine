@@ -1,6 +1,8 @@
 package com.recon.ledger.domain;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -42,7 +44,20 @@ public record JournalEntry(String description, String reference, Long reversesEn
         if (postings.size() < 2) {
             throw new UnbalancedEntryException("Less Postings");
         }
-        // TODO piece 2: per-currency running totals (DEBIT adds, CREDIT subtracts)
+        Map<String, Long> totals = new HashMap<>(); // the notebook: currency -> running total
+
+        for (Posting p : postings) {
+            long current = totals.getOrDefault(p.currency(), 0L);
+
+            if (p.direction() == Direction.DEBIT) {
+                current = current + p.amount();
+            } else {
+                current = current - p.amount();
+            }
+
+            totals.put(p.currency(), current);
+        }
+
         // TODO piece 3: every currency total must end at 0
         // TODO piece 4: Math.addExact / Math.subtractExact for the overflow test
     }
