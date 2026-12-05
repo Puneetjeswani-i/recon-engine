@@ -5,6 +5,15 @@ spring:
   profiles:
     # When no profile is given (e.g. plain `spring-boot:run`), use the local docker-compose setup.
     default: local
+  mvc:
+    problemdetails:
+      enabled: true      # Spring's own errors (malformed JSON, wrong types) also come back as problem+json
+  jackson:
+    deserialization:
+      # Money safety: by default Jackson would turn "amount": 100.75 into 100 and silently drop 75 paise.
+      accept-float-as-int: false
+      # A typo like "ammount" must be an error, not a silently-missing field.
+      fail-on-unknown-properties: true
   flyway:
     enabled: true
     locations: classpath:db/migration
