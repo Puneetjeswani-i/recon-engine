@@ -14,6 +14,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import com.recon.ledger.idempotency.IdempotencyService;
+import com.recon.ledger.idempotency.StoredResponse;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +41,9 @@ class BalanceConcurrencyTest {
 
     @Autowired
     LedgerRepository repository;
+
+    @Autowired
+    IdempotencyService idempotency;
 
     @Autowired
     JdbcClient jdbc;
@@ -79,6 +86,53 @@ class BalanceConcurrencyTest {
         assertThat(ledger.balance(bank).balance()).isZero();
         assertThat(ledger.balance(merchant).balance()).isZero();
         assertThat(repository.accountsWhereSnapshotDisagreesWithPostings()).isEmpty();
+    }
+
+    /**
+     * M2 "Done when": 500 concurrent threads post to the same (hot) accounts; the final balance is exact.
+     * Repeated 10 times: a race condition that only shows up 1 run in 5 still fails this.
+     *
+     * <p>Thread i posts (i + 1) paise, so the exact expected total is 1 + 2 + ... + 500 = 125,250.
+     * Every amount is different, so a single lost update can't hide: any missing one changes the total.
+     */
+    @RepeatedTest(value = 10, name = "run {currentRepetition} of {totalRepetitions}")
+    void fiveHundredConcurrentPaymentsToTheSameAccountLoseNothing(RepetitionInfo run) throws Exception {
+        long bank = newAccount("ASSET");
+        long fees = newAccount("REVENUE"); // a hot account, like pg_fees: every payment touches it
+        long entriesBefore = jdbc.sql("SELECT count(*) FROM journal_entries").query(Long.class).single();
+
+        int threads = 500;
+        CountDownLatch start = new CountDownLatch(1);
+        List<CompletableFuture<Void>> futures = new ArrayList<>();
+        long startedAt;
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            for (int i = 0; i < threads; i++) {
+                long paise = i + 1;
+                futures.add(CompletableFuture.runAsync(() -> {
+                    await(start);
+                    idempotency.execute("POST /entries", UUID.randomUUID().toString(), "h", () -> {
+                        long id = ledger.post(JournalEntry.of("fee", null, List.of(
+                                debit(bank, paise, "INR"),
+                                credit(fees, paise, "INR"))));
+                        return new StoredResponse(201, "{\"entryId\":" + id + "}");
+                    });
+                }, pool));
+            }
+            startedAt = System.nanoTime();
+            start.countDown(); // all 500 go at once
+            CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).get(120, TimeUnit.SECONDS);
+        }
+        long millis = (System.nanoTime() - startedAt) / 1_000_000;
+
+        long expected = (long) threads * (threads + 1) / 2; // 125,250
+        assertThat(ledger.balance(fees).balance()).isEqualTo(expected);
+        assertThat(ledger.balance(bank).balance()).isEqualTo(expected);
+        assertThat(jdbc.sql("SELECT count(*) FROM journal_entries").query(Long.class).single() - entriesBefore)
+                .isEqualTo(threads);
+        assertThat(repository.accountsWhereSnapshotDisagreesWithPostings()).isEmpty();
+
+        System.out.printf("M2 concurrency %s: 500 payments to one hot account in %d ms (%.0f/s), balance %d ✔%n",
+                run.getCurrentRepetition() + "/" + run.getTotalRepetitions(), millis, threads * 1000.0 / millis, expected);
     }
 
     private long newAccount(String type) {

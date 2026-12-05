@@ -67,7 +67,12 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - ✍️ Choose a locking strategy and write an ADR (`docs/adr/0001-locking.md`) explaining why.
   - Balance snapshots table so balance reads don't scan all postings.
   - Testcontainers test: 500 concurrent threads posting to the same account → final balance exact.
-- **Done when:** concurrency test passes 10 runs in a row; duplicate requests never double-post.
+- **Done when:**
+  - [x] concurrency test passes 10 runs in a row (`BalanceConcurrencyTest`: 500 threads → one hot account, exact 125,250 every run;
+        the naive read→add→write version lost ~90% of the money in 10/10 runs)
+  - [x] duplicate requests never double-post (`IdempotencyApiTest`, `IdempotencyConcurrencyTest`: 20 simultaneous same-key requests → 1 entry)
+  - [x] ADR written (`docs/adr/0001-locking.md`, ✍️ by me)
+  - [ ] learning-log entry written (you)
 
 ### M3. Property-based tests for ledger invariants
 - **Learn:** property-based testing (jqwik), invariants vs examples.
