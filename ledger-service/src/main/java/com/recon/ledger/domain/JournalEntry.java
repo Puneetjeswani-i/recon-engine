@@ -39,6 +39,11 @@ public record JournalEntry(String description, String reference, Long reversesEn
      * <p>The tests in {@code JournalEntryTest} are the spec. Read them first; one of them is sneaky.
      */
     static void requireBalanced(List<Posting> postings) {
-        throw new UnsupportedOperationException("✍️ M1 step 3: implement the double-entry rule");
+        if (postings.size() < 2) {
+            throw new UnbalancedEntryException("Less Postings");
+        }
+        // TODO piece 2: per-currency running totals (DEBIT adds, CREDIT subtracts)
+        // TODO piece 3: every currency total must end at 0
+        // TODO piece 4: Math.addExact / Math.subtractExact for the overflow test
     }
 }
