@@ -50,9 +50,9 @@ public record JournalEntry(String description, String reference, Long reversesEn
             long current = totals.getOrDefault(p.currency(), 0L);
 
             if (p.direction() == Direction.DEBIT) {
-                current = current + p.amount();
+                current = Math.addExact(current, p.amount());
             } else {
-                current = current - p.amount();
+                current = Math.subtractExact(current, p.amount());
             }
 
             totals.put(p.currency(), current);
@@ -63,6 +63,5 @@ public record JournalEntry(String description, String reference, Long reversesEn
                 throw new UnbalancedEntryException(line.getKey() + " unbalanced by " + line.getValue());
             }
         }
-        // TODO piece 4: Math.addExact / Math.subtractExact for the overflow test
     }
 }
