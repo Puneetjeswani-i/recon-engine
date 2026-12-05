@@ -54,8 +54,10 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - `POST /entries`, `GET /accounts/{id}/balance`, `GET /accounts/{id}/postings`.
   - Account types for a payment flow: `customer_payable`, `merchant_payable`, `pg_fees`,
     `gst_payable`, `bank_settlement_clearing`.
-- **Done when:** unit tests reject unbalanced entries; one full payment (capture → fee → GST → merchant)
-  posts correctly and balances are right.
+- **Done when:**
+  - [x] unit tests reject unbalanced entries (`JournalEntryTest`: 11 cases, rule ✍️ written by me)
+  - [x] one full payment (capture → fee → GST → merchant) posts correctly and balances are right (`PaymentFlowTest`)
+  - [ ] learning-log entry written (you)
 
 ### M2. Idempotency & concurrency
 - **Learn:** idempotency keys, isolation levels, `SELECT … FOR UPDATE` vs optimistic locking (`@Version`),
