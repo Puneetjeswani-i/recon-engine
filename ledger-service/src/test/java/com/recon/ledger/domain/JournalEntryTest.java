@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -15,7 +14,6 @@ import org.junit.jupiter.api.Test;
  * <p>Step 3: delete the @Disabled line below, run the tests (they go red), then make them all green.
  * Command: ./mvnw -pl ledger-service -am test -Dtest=JournalEntryTest -Dsurefire.failIfNoSpecifiedTests=false
  */
-@Disabled("✍️ M1 step 3: delete this line, then make every test pass")
 class JournalEntryTest {
 
     // Account ids as seeded in V2 (order of insertion).

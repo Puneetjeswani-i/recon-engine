@@ -1,6 +1,8 @@
 package com.recon.ledger.domain;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -39,6 +41,27 @@ public record JournalEntry(String description, String reference, Long reversesEn
      * <p>The tests in {@code JournalEntryTest} are the spec. Read them first; one of them is sneaky.
      */
     static void requireBalanced(List<Posting> postings) {
-        throw new UnsupportedOperationException("✍️ M1 step 3: implement the double-entry rule");
+        if (postings.size() < 2) {
+            throw new UnbalancedEntryException("Less Postings");
+        }
+        Map<String, Long> totals = new HashMap<>(); // the notebook: currency -> running total
+
+        for (Posting p : postings) {
+            long current = totals.getOrDefault(p.currency(), 0L);
+
+            if (p.direction() == Direction.DEBIT) {
+                current = Math.addExact(current, p.amount());
+            } else {
+                current = Math.subtractExact(current, p.amount());
+            }
+
+            totals.put(p.currency(), current);
+        }
+
+        for (var line : totals.entrySet()) {
+            if (line.getValue() != 0L) {
+                throw new UnbalancedEntryException(line.getKey() + " unbalanced by " + line.getValue());
+            }
+        }
     }
 }
