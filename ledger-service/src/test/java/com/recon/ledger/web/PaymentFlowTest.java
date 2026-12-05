@@ -84,7 +84,7 @@ class PaymentFlowTest {
                   {"accountId": %d, "direction": "DEBIT",  "amount": %d, "currency": "INR"},
                   {"accountId": %d, "direction": "CREDIT", "amount": %d, "currency": "INR"}]}"""
                 .formatted(description, debitAccount, paise, creditAccount, paise);
-        assertThat(mvc.post().uri("/entries").contentType(MediaType.APPLICATION_JSON).content(body))
+        assertThat(mvc.post().uri("/entries").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .hasStatus(HttpStatus.CREATED);
     }
 
