@@ -122,6 +122,51 @@ public class LedgerRepository {
     }
 
     /**
+     * Adds to an account's balance snapshot in ONE atomic statement (ADR 0001, option A).
+     * Postgres reads the current totals, adds, and writes while holding the row lock, so concurrent
+     * callers queue instead of overwriting each other. The upsert also creates the row on first use.
+     */
+    public void addToBalance(long accountId, long debits, long credits) {
+        jdbc.sql("""
+                        INSERT INTO account_balances (account_id, total_debits, total_credits)
+                        VALUES (:id, :debits, :credits)
+                        ON CONFLICT (account_id) DO UPDATE
+                        SET total_debits  = account_balances.total_debits  + EXCLUDED.total_debits,
+                            total_credits = account_balances.total_credits + EXCLUDED.total_credits,
+                            updated_at    = now()""")
+                .param("id", accountId)
+                .param("debits", debits)
+                .param("credits", credits)
+                .update();
+    }
+
+    /** The snapshot's totals {debits, credits}, or {0, 0} if the account has never been posted to. */
+    public long[] snapshotTotals(long accountId) {
+        return jdbc.sql("SELECT total_debits, total_credits FROM account_balances WHERE account_id = :id")
+                .param("id", accountId)
+                .query((rs, n) -> new long[] {rs.getLong("total_debits"), rs.getLong("total_credits")})
+                .optional()
+                .orElse(new long[] {0, 0});
+    }
+
+    /** Account ids whose snapshot disagrees with the SUM of their postings. Must always be empty. */
+    public List<Long> accountsWhereSnapshotDisagreesWithPostings() {
+        return jdbc.sql("""
+                        SELECT a.id
+                        FROM accounts a
+                        LEFT JOIN account_balances b ON b.account_id = a.id
+                        LEFT JOIN (SELECT account_id,
+                                          SUM(amount) FILTER (WHERE direction = 'DEBIT')  AS d,
+                                          SUM(amount) FILTER (WHERE direction = 'CREDIT') AS c
+                                   FROM postings GROUP BY account_id) s ON s.account_id = a.id
+                        WHERE COALESCE(b.total_debits, 0)  <> COALESCE(s.d, 0)
+                           OR COALESCE(b.total_credits, 0) <> COALESCE(s.c, 0)
+                        ORDER BY a.id""")
+                .query(Long.class)
+                .list();
+    }
+
+    /**
      * An account's postings, newest first, one page at a time.
      * Keyset pagination: pass the smallest postingId you have seen as {@code beforePostingId} for the next page.
      * (Unlike OFFSET, this stays fast on page 10,000 and never skips or repeats rows while new postings arrive.)

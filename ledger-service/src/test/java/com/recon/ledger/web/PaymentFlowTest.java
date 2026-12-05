@@ -74,6 +74,19 @@ class PaymentFlowTest {
         long net = jdbc.sql("SELECT COALESCE(SUM(CASE direction WHEN 'DEBIT' THEN amount ELSE -amount END), 0) FROM postings")
                 .query(Long.class).single();
         assertThat(net).isZero();
+
+        // The balance snapshots (M2) agree with the postings for every account.
+        long disagreeing = jdbc.sql("""
+                        SELECT count(*) FROM accounts a
+                        LEFT JOIN account_balances b ON b.account_id = a.id
+                        LEFT JOIN (SELECT account_id,
+                                          SUM(amount) FILTER (WHERE direction = 'DEBIT')  AS d,
+                                          SUM(amount) FILTER (WHERE direction = 'CREDIT') AS c
+                                   FROM postings GROUP BY account_id) s ON s.account_id = a.id
+                        WHERE COALESCE(b.total_debits, 0) <> COALESCE(s.d, 0)
+                           OR COALESCE(b.total_credits, 0) <> COALESCE(s.c, 0)""")
+                .query(Long.class).single();
+        assertThat(disagreeing).isZero();
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

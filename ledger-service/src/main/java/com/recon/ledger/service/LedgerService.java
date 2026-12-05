@@ -10,6 +10,8 @@ import com.recon.ledger.persistence.LedgerRepository;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
@@ -59,7 +61,27 @@ public class LedgerService {
         for (Posting posting : entry.postings()) {
             repository.insertPosting(entryId, posting);
         }
+        updateBalanceSnapshots(entry.postings());
         return entryId;
+    }
+
+    /**
+     * ADR 0001, applied exactly:
+     * <ol>
+     *   <li>net the entry's postings per account, so each account gets ONE update;</li>
+     *   <li>apply them in ascending account-id order (TreeMap is sorted), so two entries touching the same
+     *       accounts always lock them in the same order and can never deadlock;</li>
+     *   <li>this runs last in post(), right before COMMIT, so hot rows like pg_fees stay locked briefly.</li>
+     * </ol>
+     */
+    private void updateBalanceSnapshots(List<Posting> postings) {
+        SortedMap<Long, long[]> perAccount = new TreeMap<>(); // account id → {debits, credits}
+        for (Posting p : postings) {
+            long[] totals = perAccount.computeIfAbsent(p.accountId(), id -> new long[2]);
+            int side = p.direction() == Direction.DEBIT ? 0 : 1;
+            totals[side] = Math.addExact(totals[side], p.amount());
+        }
+        perAccount.forEach((accountId, totals) -> repository.addToBalance(accountId, totals[0], totals[1]));
     }
 
     /**
@@ -82,7 +104,7 @@ public class LedgerService {
     @Transactional(readOnly = true)
     public AccountBalance balance(long accountId) {
         Account account = repository.findAccount(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
-        long[] totals = repository.sumDebitsAndCredits(accountId);
+        long[] totals = repository.snapshotTotals(accountId); // one row, not a SUM over every posting
         return AccountBalance.of(account, totals[0], totals[1]);
     }
 

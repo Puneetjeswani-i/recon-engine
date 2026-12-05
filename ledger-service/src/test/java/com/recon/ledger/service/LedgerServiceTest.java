@@ -157,6 +157,26 @@ class LedgerServiceTest {
     }
 
     @Test
+    void balanceSnapshotAlwaysEqualsTheSumOfPostings() {
+        long first = ledger.post(JournalEntry.of("capture", null, List.of(
+                debit(bank, 100_000, "INR"),
+                credit(merchant, 97_640, "INR"),
+                credit(merchant, 2_360, "INR"))));          // same account twice → netted into one update
+        ledger.reverse(first, "test");
+        ledger.post(JournalEntry.of("capture again", null, List.of(
+                debit(bank, 5_000, "INR"),
+                credit(merchant, 5_000, "INR"))));
+        doThrow(new RuntimeException("crash")).when(repository).addToBalance(anyLong(), anyLong(), anyLong());
+        assertThatThrownBy(() -> ledger.post(JournalEntry.of("crashes in the snapshot step", null, List.of(
+                debit(bank, 777, "INR"),
+                credit(merchant, 777, "INR"))))).hasMessage("crash");
+
+        assertThat(repository.accountsWhereSnapshotDisagreesWithPostings()).isEmpty();
+        assertThat(ledger.balance(bank).balance()).isEqualTo(5_000);
+        assertThat(ledger.balance(merchant).totalCredits()).isEqualTo(105_000);
+    }
+
+    @Test
     void unknownAccountBalanceFails() {
         assertThatThrownBy(() -> ledger.balance(777_777)).isInstanceOf(AccountNotFoundException.class);
     }
