@@ -58,7 +58,11 @@ public record JournalEntry(String description, String reference, Long reversesEn
             totals.put(p.currency(), current);
         }
 
-        // TODO piece 3: every currency total must end at 0
+        for (var line : totals.entrySet()) {
+            if (line.getValue() != 0L) {
+                throw new UnbalancedEntryException(line.getKey() + " unbalanced by " + line.getValue());
+            }
+        }
         // TODO piece 4: Math.addExact / Math.subtractExact for the overflow test
     }
 }
