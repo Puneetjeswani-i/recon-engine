@@ -1,6 +1,7 @@
 package com.recon.ledger.web;
 
 import com.recon.ledger.domain.UnbalancedEntryException;
+import com.recon.ledger.idempotency.IdempotencyKeyReusedException;
 import com.recon.ledger.service.AccountNotFoundException;
 import com.recon.ledger.service.CurrencyMismatchException;
 import com.recon.ledger.service.EntryAlreadyReversedException;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  *   404 Not Found             account or entry doesn't exist
  *   409 Conflict              the request clashes with current state (entry already reversed)
  *   422 Unprocessable Entity  well-formed, but breaks a ledger rule (unbalanced, wrong currency, overflow)
+ *                             or reuses an Idempotency-Key with a different body
  * </pre>
  */
 @RestControllerAdvice
@@ -32,6 +34,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(CurrencyMismatchException.class)
     ProblemDetail currencyMismatch(CurrencyMismatchException e) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Currency does not match account", e.getMessage());
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    ProblemDetail keyReused(IdempotencyKeyReusedException e) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Idempotency-Key reused", e.getMessage());
     }
 
     @ExceptionHandler(ArithmeticException.class)

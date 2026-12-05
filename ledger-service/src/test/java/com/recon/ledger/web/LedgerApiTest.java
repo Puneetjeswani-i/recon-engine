@@ -167,11 +167,12 @@ class LedgerApiTest {
     }
 
     private MvcTestResult postEntry(String json) {
-        return mvc.post().uri("/entries").contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+        return mvc.post().uri("/entries").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 
     private MvcTestResult reverse(long entryId) {
         return mvc.post().uri("/entries/{id}/reversal", entryId)
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"reason\": \"test\"}").exchange();
     }
 
