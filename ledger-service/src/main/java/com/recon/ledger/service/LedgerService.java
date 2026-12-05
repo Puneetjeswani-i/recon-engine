@@ -1,0 +1,112 @@
+package com.recon.ledger.service;
+
+import com.recon.ledger.domain.Account;
+import com.recon.ledger.domain.AccountBalance;
+import com.recon.ledger.domain.AccountPosting;
+import com.recon.ledger.domain.Direction;
+import com.recon.ledger.domain.JournalEntry;
+import com.recon.ledger.domain.Posting;
+import com.recon.ledger.persistence.LedgerRepository;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The only way money gets into the ledger.
+ *
+ * <p>{@link #post} runs in ONE database transaction: the entry and all its postings are saved together,
+ * or (on any exception) none of them are. Without that, a crash halfway through would leave half an entry:
+ * a debit with no credit, i.e. money created out of nothing.
+ */
+@Service
+public class LedgerService {
+
+    private final LedgerRepository repository;
+
+    public LedgerService(LedgerRepository repository) {
+        this.repository = repository;
+    }
+
+    /**
+     * Saves a journal entry. The entry is already balanced: {@link JournalEntry} cannot be built otherwise.
+     * This method adds the checks that need the database: the accounts exist, and each posting is in its
+     * account's currency.
+     *
+     * @return the new entry's id
+     */
+    @Transactional
+    public long post(JournalEntry entry) {
+        Map<Long, Account> accounts = loadAccounts(entry.postings());
+        for (Posting posting : entry.postings()) {
+            Account account = accounts.get(posting.accountId());
+            if (!account.currency().equals(posting.currency())) {
+                throw new CurrencyMismatchException("account " + account.code() + " is " + account.currency()
+                        + " but posting is " + posting.currency());
+            }
+        }
+
+        long entryId;
+        try {
+            entryId = repository.insertEntry(entry);
+        } catch (DuplicateKeyException e) { // UNIQUE(reverses_entry_id)
+            throw new EntryAlreadyReversedException(entry.reversesEntryId());
+        }
+        for (Posting posting : entry.postings()) {
+            repository.insertPosting(entryId, posting);
+        }
+        return entryId;
+    }
+
+    /**
+     * Cancels an entry by posting its mirror image: every DEBIT becomes a CREDIT and vice versa.
+     * The original entry is never touched. An entry can be reversed only once.
+     *
+     * @return the id of the new reversing entry
+     */
+    @Transactional
+    public long reverse(long entryId, String reason) {
+        if (!repository.entryExists(entryId)) {
+            throw new EntryNotFoundException(entryId);
+        }
+        List<Posting> mirrored = repository.findPostingsOfEntry(entryId).stream()
+                .map(p -> new Posting(p.accountId(), opposite(p.direction()), p.amount(), p.currency()))
+                .toList();
+        return post(new JournalEntry("Reversal of entry " + entryId + ": " + reason, null, entryId, mirrored));
+    }
+
+    @Transactional(readOnly = true)
+    public AccountBalance balance(long accountId) {
+        Account account = repository.findAccount(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
+        long[] totals = repository.sumDebitsAndCredits(accountId);
+        return AccountBalance.of(account, totals[0], totals[1]);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AccountPosting> postings(long accountId, Long beforePostingId, int limit) {
+        if (repository.findAccount(accountId).isEmpty()) {
+            throw new AccountNotFoundException(accountId);
+        }
+        return repository.findPostingsOfAccount(accountId, beforePostingId, limit);
+    }
+
+    private Map<Long, Account> loadAccounts(List<Posting> postings) {
+        var ids = new HashSet<Long>();
+        postings.forEach(p -> ids.add(p.accountId()));
+        Map<Long, Account> found = repository.findAccounts(ids).stream()
+                .collect(Collectors.toMap(Account::id, Function.identity()));
+        ids.removeAll(found.keySet());
+        if (!ids.isEmpty()) {
+            throw new AccountNotFoundException(ids);
+        }
+        return found;
+    }
+
+    private static Direction opposite(Direction direction) {
+        return direction == Direction.DEBIT ? Direction.CREDIT : Direction.DEBIT;
+    }
+}
