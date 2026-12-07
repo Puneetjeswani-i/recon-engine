@@ -52,6 +52,21 @@ class LedgerDatabaseProperties {
         assertThat(net.values()).allMatch(v -> v == 0L);
     }
 
+    /**
+     * P5 — The snapshot (account_balances) always equals a replay (SUM of postings), checked after EVERY
+     * operation of the story, so a drift in the middle can't hide behind a later correction. ADR 0001.
+     */
+    @Property(tries = 300)
+    void snapshotAlwaysEqualsReplay(@ForAll("scenarios") Scenario scenario) {
+        scenario.run(h, (slots, entriesSoFar) -> {
+            for (long id : slots.values()) {
+                assertThat(h.snapshot(id))
+                        .as("account %d after %d entries", id, entriesSoFar.size())
+                        .containsExactly(h.replay(id));
+            }
+        });
+    }
+
     @net.jqwik.api.Provide
     net.jqwik.api.Arbitrary<Scenario> scenarios() {
         return Scenario.scenarios();
