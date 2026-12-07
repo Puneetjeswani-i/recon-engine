@@ -31,6 +31,8 @@
         <!-- Only runnable services set this back to false, so `./mvnw -pl <service> -am spring-boot:run`
              builds the parent and common first without trying to "run" them. -->
         <spring-boot.run.skip>true</spring-boot.run.skip>
+        <!-- Not managed by Spring Boot's parent, so we pin it here. -->
+        <jqwik.version>1.10.2</jqwik.version>
     </properties>
 
     <dependencyManagement>
@@ -40,6 +42,12 @@
                 <groupId>com.recon</groupId>
                 <artifactId>common</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <!-- Property-based testing (M3). A JUnit Platform engine: runs alongside Jupiter tests. -->
+            <dependency>
+                <groupId>net.jqwik</groupId>
+                <artifactId>jqwik</artifactId>
+                <version>${jqwik.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

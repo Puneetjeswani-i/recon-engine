@@ -8,3 +8,6 @@ target/
 .env
 .claude/settings.local.json
 !.mvn/wrapper/maven-wrapper.properties
+
+# jqwik remembers failing seeds here (local only)
+.jqwik-database
