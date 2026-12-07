@@ -78,7 +78,15 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 - **Learn:** property-based testing (jqwik), invariants vs examples.
 - **Build:** ✍️ properties: "sum of all balances is always zero", "replaying the journal rebuilds
   identical balances", "no entry is ever modified after commit".
-- **Done when:** jqwik runs 1000+ generated scenarios green.
+- **Done when:**
+  - [x] jqwik runs 1000+ generated scenarios green (~1,100 random post/retry/reverse stories against real
+        Postgres per `mvn verify`, plus 30,000 pure-Java tries)
+  - [x] "sum of all balances is zero": `moneyIsConserved` (Σ debits − credits = 0 per currency, ✍️ by me)
+  - [x] "replay rebuilds identical balances": `snapshotAlwaysEqualsReplay`, checked after every operation (✍️ by me);
+        a deliberate netting bug was caught on try 1 and shrunk to Dr 1, Dr 1, Cr 1, Cr 1 on one account
+  - [x] "no entry is ever modified": `thePastNeverChanges`, fingerprint of earlier entries after every op (✍️ by me)
+  - [x] `requireBalanced` properties (P1–P3, 10,000 tries each); jqwik found the long-overflow case on its own
+  - [ ] learning-log entry written (you)
 
 ---
 
