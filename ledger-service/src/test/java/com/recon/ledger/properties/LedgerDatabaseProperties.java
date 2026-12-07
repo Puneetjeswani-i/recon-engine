@@ -2,7 +2,9 @@ package com.recon.ledger.properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
@@ -64,6 +66,24 @@ class LedgerDatabaseProperties {
                         .as("account %d after %d entries", id, entriesSoFar.size())
                         .containsExactly(h.replay(id));
             }
+        });
+    }
+
+    /**
+     * P6 — The past never changes: after every operation (post, retry, reversal, refused double reversal),
+     * every entry that already existed — and its postings — is byte-for-byte what it was before.
+     */
+    @Property(tries = 300)
+    void thePastNeverChanges(@ForAll("scenarios") Scenario scenario) {
+        List<Long> before = new ArrayList<>();      // entries that existed after the previous op
+        String[] printBefore = { h.fingerprint(List.of()) };  // array: a lambda can't reassign a local
+
+        scenario.run(h, (slots, entriesSoFar) -> {
+            assertThat(h.fingerprint(before)).isEqualTo(printBefore[0]);
+
+            before.clear();
+            before.addAll(entriesSoFar);
+            printBefore[0] = h.fingerprint(before);
         });
     }
 
