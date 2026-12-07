@@ -101,6 +101,9 @@ public final class LedgerArbitraries {
      *   <li>ADD: one posting's amount grows by 1..1000 paise (if that doesn't overflow)</li>
      *   <li>DROP: one posting disappears</li>
      *   <li>FLIP: one posting switches DEBIT↔CREDIT</li>
+     *   <li>CURRENCY: one posting switches INR↔USD. The OVERALL total still balances, only the per-currency
+     *       totals don't. This is the only mutation that catches a "forgot to group by currency" bug
+     *       (found in M3 step 2: without it, that bug slipped past this generator).</li>
      * </ul>
      * Every result breaks the double-entry rule: either it no longer balances in some currency,
      * or it is left with fewer than 2 postings.
@@ -108,7 +111,7 @@ public final class LedgerArbitraries {
     public static Arbitrary<List<Posting>> unbalancedPostings() {
         return balancedPostings().flatMap(balanced -> Combinators.combine(
                 Arbitraries.integers().between(0, balanced.size() - 1),
-                Arbitraries.of("ADD", "DROP", "FLIP"),
+                Arbitraries.of("ADD", "DROP", "FLIP", "CURRENCY"),
                 Arbitraries.longs().between(1, 1000)
         ).as((index, how, delta) -> {
             List<Posting> broken = new ArrayList<>(balanced);
@@ -122,6 +125,8 @@ public final class LedgerArbitraries {
                     }
                 }
                 case "DROP" -> broken.remove((int) index);
+                case "CURRENCY" -> broken.set(index, new Posting(p.accountId(), p.direction(), p.amount(),
+                        p.currency().equals("INR") ? "USD" : "INR"));
                 default -> broken.set(index, new Posting(p.accountId(),
                         p.direction() == Direction.DEBIT ? Direction.CREDIT : Direction.DEBIT, p.amount(), p.currency()));
             }
