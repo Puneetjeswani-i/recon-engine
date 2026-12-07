@@ -25,7 +25,7 @@ class LedgerDatabaseProperties {
     /** Smoke property for the harness itself: any random story runs without an unexpected error. */
     @Property(tries = 200)
     void anyScenarioRunsWithoutUnexpectedErrors(@ForAll("scenarios") Scenario scenario) {
-        Scenario.Result result = scenario.run(h, entriesSoFar -> { });
+        Scenario.Result result = scenario.run(h, (slots, entriesSoFar) -> { });
 
         assertThat(result.entryIds()).hasSize(result.posts() + result.reversals());
         assertThat(result.entryIds()).doesNotHaveDuplicates();
@@ -41,7 +41,7 @@ class LedgerDatabaseProperties {
      */
     @Property(tries = 300)
     void moneyIsConserved(@ForAll("scenarios") Scenario scenario) {
-        Scenario.Result result = scenario.run(h, entriesSoFar -> { });
+        Scenario.Result result = scenario.run(h, (slots, entriesSoFar) -> { });
 
         Map<String, Long> net = new HashMap<>();          // currency → debits − credits
         for (var e : result.slotToAccount().entrySet()) {

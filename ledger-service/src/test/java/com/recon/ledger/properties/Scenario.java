@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 
@@ -73,10 +73,10 @@ public record Scenario(List<Op> ops) {
     /**
      * Runs the scenario against the real ledger.
      *
-     * @param afterEachOp called after every operation with the entries created so far, so a property can
-     *                    check something DURING the story, not only at the end
+     * @param afterEachOp called after every operation with (slot → real account id, entries created so far),
+     *                    so a property can check something DURING the story, not only at the end
      */
-    public Result run(LedgerHarness h, Consumer<List<Long>> afterEachOp) {
+    public Result run(LedgerHarness h, BiConsumer<Map<Integer, Long>, List<Long>> afterEachOp) {
         Map<Integer, Long> slotToAccount = new LinkedHashMap<>();
         for (int slot = 1; slot <= 5; slot++) {
             slotToAccount.put(slot, h.newAccount(SLOT_TYPES[slot], SLOT_CURRENCIES[slot]));
@@ -116,7 +116,7 @@ public record Scenario(List<Op> ops) {
                     }
                 }
             }
-            afterEachOp.accept(List.copyOf(entryIds));
+            afterEachOp.accept(Map.copyOf(slotToAccount), List.copyOf(entryIds));
         }
         return new Result(slotToAccount, List.copyOf(entryIds), postsDone.size(), replays, reversals, refused);
     }
