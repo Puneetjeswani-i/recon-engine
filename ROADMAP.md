@@ -39,7 +39,7 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - [x] `docker compose up` brings up Postgres, Kafka, Redis and Kafka UI, all healthy
   - [x] both services start; `/actuator/health` is UP and Flyway applied V1
   - [x] first commit pushed
-  - [ ] learning-log entry written (you)
+  - [x] learning-log entry written
 
 ---
 
@@ -57,7 +57,7 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 - **Done when:**
   - [x] unit tests reject unbalanced entries (`JournalEntryTest`: 11 cases, rule ✍️ written by me)
   - [x] one full payment (capture → fee → GST → merchant) posts correctly and balances are right (`PaymentFlowTest`)
-  - [ ] learning-log entry written (you)
+  - [x] learning-log entry written
 
 ### M2. Idempotency & concurrency
 - **Learn:** idempotency keys, isolation levels, `SELECT … FOR UPDATE` vs optimistic locking (`@Version`),
@@ -72,7 +72,7 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
         the naive read→add→write version lost ~90% of the money in 10/10 runs)
   - [x] duplicate requests never double-post (`IdempotencyApiTest`, `IdempotencyConcurrencyTest`: 20 simultaneous same-key requests → 1 entry)
   - [x] ADR written (`docs/adr/0001-locking.md`, ✍️ by me)
-  - [ ] learning-log entry written (you)
+  - [x] learning-log entry written
 
 ### M3. Property-based tests for ledger invariants
 - **Learn:** property-based testing (jqwik), invariants vs examples.
@@ -86,7 +86,7 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
         a deliberate netting bug was caught on try 1 and shrunk to Dr 1, Dr 1, Cr 1, Cr 1 on one account
   - [x] "no entry is ever modified": `thePastNeverChanges`, fingerprint of earlier entries after every op (✍️ by me)
   - [x] `requireBalanced` properties (P1–P3, 10,000 tries each); jqwik found the long-overflow case on its own
-  - [ ] learning-log entry written (you)
+  - [x] learning-log entry written
 
 ---
 
