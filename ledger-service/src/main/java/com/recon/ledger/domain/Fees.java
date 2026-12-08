@@ -19,7 +19,12 @@ public final class Fees {
      * @throws ArithmeticException      if the calculation would overflow a long
      */
     public static long percentOf(long amount, int bps) {
-        // ✍️ your turn
-        throw new UnsupportedOperationException("not written yet");
+        if (amount < 0) throw new IllegalArgumentException("amount must be >= 0, was " + amount);
+        if (bps < 0 || bps > 10000) throw new IllegalArgumentException("bps must be 0..10000, was " + bps);
+
+        long scaled = Math.multiplyExact(amount, bps);    // amount × bps, throws on overflow
+        long whole = scaled / BPS_PER_WHOLE;               // whole paise
+        long rest  = scaled % BPS_PER_WHOLE;               // the leftover part, 0..9999
+        return rest >= 5000 ? whole + 1 : whole;           // HALF_UP
     }
 }
