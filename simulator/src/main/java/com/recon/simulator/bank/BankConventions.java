@@ -1,6 +1,8 @@
 package com.recon.simulator.bank;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.random.RandomGenerator;
 
 /**
@@ -25,8 +27,7 @@ public final class BankConventions {
      * Recon (M5 import) will have to undo this to find our paymentId again.
      */
     public static String bankRef(String paymentId, LocalDate txnDate) {
-        // ✍️ your turn
-        throw new UnsupportedOperationException("not written yet");
+        return "HDFC/" + txnDate.format(DateTimeFormatter.ofPattern("yyMMdd")) + "/" + paymentId.substring(4).toUpperCase();
     }
 
     /**
@@ -41,8 +42,12 @@ public final class BankConventions {
      * </pre>
      */
     public static LocalDate settlementDate(LocalDate txnDate, boolean delayed, RandomGenerator random) {
-        // ✍️ your turn
-        throw new UnsupportedOperationException("not written yet");
+        LocalDate d = nextBusinessDay(txnDate);
+        if (delayed) {
+            int extra = 1 + random.nextInt(2);           // 1 or 2
+            for (int i = 0; i < extra; i++) d = nextBusinessDay(d);
+        }
+        return d;
     }
 
     /**
@@ -52,14 +57,12 @@ public final class BankConventions {
      *      bankFee(99_999, "REFUND") → 0</pre>
      */
     public static long bankFee(long gross, String type) {
-        // ✍️ your turn
-        throw new UnsupportedOperationException("not written yet");
+        return type.equals("SALE") ? gross * BANK_FEE_BPS / 10000 : 0;
     }
 
     /** GST on the bank's fee: {@link #BANK_GST_PERCENT}% of it, truncated. {@code bankGst(399) → 71} (71.82). */
     public static long bankGst(long fee) {
-        // ✍️ your turn
-        throw new UnsupportedOperationException("not written yet");
+        return fee * BANK_GST_PERCENT / 100;
     }
 
     /**
@@ -67,7 +70,12 @@ public final class BankConventions {
      * <pre>123450 → "1234.50"     5 → "0.05"     0 → "0.00"     100 → "1.00"</pre>
      */
     public static String rupees(long paise) {
-        // ✍️ your turn
-        throw new UnsupportedOperationException("not written yet");
+        return "%d.%02d".formatted(paise / 100, paise % 100);
+    }
+
+    private static LocalDate nextBusinessDay(LocalDate d) {
+        LocalDate n = d.plusDays(1);
+        while (n.getDayOfWeek() == DayOfWeek.SATURDAY || n.getDayOfWeek() == DayOfWeek.SUNDAY) n = n.plusDays(1);
+        return n;
     }
 }
