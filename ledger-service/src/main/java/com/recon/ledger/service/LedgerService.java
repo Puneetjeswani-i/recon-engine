@@ -1,22 +1,28 @@
 package com.recon.ledger.service;
 
+import com.recon.common.events.EntryPosted;
+import com.recon.common.events.Topics;
 import com.recon.ledger.domain.Account;
 import com.recon.ledger.domain.AccountBalance;
 import com.recon.ledger.domain.AccountPosting;
 import com.recon.ledger.domain.Direction;
 import com.recon.ledger.domain.JournalEntry;
 import com.recon.ledger.domain.Posting;
+import com.recon.ledger.outbox.OutboxRepository;
 import com.recon.ledger.persistence.LedgerRepository;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The only way money gets into the ledger.
@@ -29,9 +35,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class LedgerService {
 
     private final LedgerRepository repository;
+    private final OutboxRepository outbox;
+    private final JsonMapper json = JsonMapper.builder().build();
 
-    public LedgerService(LedgerRepository repository) {
+    public LedgerService(LedgerRepository repository, OutboxRepository outbox) {
         this.repository = repository;
+        this.outbox = outbox;
     }
 
     /**
@@ -61,8 +70,31 @@ public class LedgerService {
         for (Posting posting : entry.postings()) {
             repository.insertPosting(entryId, posting);
         }
-        updateBalanceSnapshots(entry.postings());
+        announce(entryId, entry, accounts);          // outbox row: commits or rolls back WITH the entry
+        updateBalanceSnapshots(entry.postings());    // still last (ADR 0001)
         return entryId;
+    }
+
+    /** Queues an {@link EntryPosted} for other services. The outbox poller sends it after COMMIT. */
+    private void announce(long entryId, JournalEntry entry, Map<Long, Account> accounts) {
+        var lines = entry.postings().stream()
+                .map(p -> new EntryPosted.Line(accounts.get(p.accountId()).code(), p.direction().name(), p.amount(), p.currency()))
+                .toList();
+        var event = new EntryPosted(UUID.randomUUID(), 1, Instant.now(), entryId, entry.description(),
+                entry.reference(), entry.reversesEntryId(), lines);
+        outbox.insert(event.eventId(), Topics.LEDGER_ENTRIES, messageKey(entryId, entry.reference()),
+                json.writeValueAsString(event));
+    }
+
+    /**
+     * References look like {@code kind:subject} (capture:pay_42, refund:pay_42). The key is the subject, so
+     * every entry about one payment lands on the same partition, in order. No reference → the entry id.
+     */
+    public static String messageKey(long entryId, String reference) {
+        if (reference == null || reference.isBlank()) {
+            return "entry-" + entryId;
+        }
+        return reference.substring(reference.indexOf(':') + 1);
     }
 
     /**

@@ -32,6 +32,8 @@ ledger:
       initial-interval: 1s
       max-interval: 60s
       max-retries: 6                 # 1+2+4+8+16+32 s ≈ 1 minute of retrying, then the DLT
+  outbox:
+    poll-interval: 200ms             # how often the outbox poller looks for unsent messages
 
 server:
   port: 8081

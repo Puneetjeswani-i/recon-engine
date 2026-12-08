@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
@@ -34,6 +35,7 @@ import tools.jackson.core.JacksonException;
  * </ul>
  */
 @Configuration
+@EnableScheduling   // for the OutboxPublisher poller
 @ConditionalOnProperty(name = "ledger.kafka.enabled", havingValue = "true")
 public class KafkaConfig {
 
@@ -48,6 +50,12 @@ public class KafkaConfig {
     @Bean
     NewTopic paymentsDeadLetterTopic() {
         return TopicBuilder.name(Topics.PAYMENTS_DLT).partitions(PARTITIONS).replicas(1).build();
+    }
+
+    /** EntryPosted events for recon-service, from the outbox. */
+    @Bean
+    NewTopic ledgerEntriesTopic() {
+        return TopicBuilder.name(Topics.LEDGER_ENTRIES).partitions(PARTITIONS).replicas(1).build();
     }
 
     /** Spring Boot plugs this into the default listener container factory. */
