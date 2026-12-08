@@ -8,6 +8,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  batch:
+    job:
+      enabled: false              # don't run jobs at startup; SettlementImporter starts them per file
+    jdbc:
+      initialize-schema: never    # Spring Batch's tables come from Flyway (V2)
 
 server:
   port: 8082
