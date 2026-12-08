@@ -61,8 +61,8 @@ public class PaymentEventHandler {
         }
         JournalEntry entry = switch (event) {
             case PaymentCaptured c -> capture(c);
-            case RefundProcessed r -> throw new UnsupportedOperationException("refunds: next step");
-            case ChargebackRaised cb -> throw new UnsupportedOperationException("chargebacks: next step");
+            case RefundProcessed r -> moneyBack(r, "refund", "Refund");
+            case ChargebackRaised cb -> moneyBack(cb, "chargeback", "Chargeback");
         };
         long entryId = ledger.post(entry);
         events.recordEntry(event, entryId);
@@ -98,6 +98,32 @@ public class PaymentEventHandler {
         addCreditIfPositive(postings, system(GST), gst, cur);
 
         return JournalEntry.of("Payment captured " + c.paymentId(), "capture:" + c.paymentId(), postings);
+    }
+
+    /**
+     * Refund or chargeback of ₹1000 on a payment captured for ₹1000. The merchant bears it all, and our
+     * fee and GST are kept, so afterwards the merchant owes us ₹23.60 (their payable goes negative):
+     * <pre>
+     *   Dr merchant_payable:m:INR     100,000   we owe the merchant less
+     *   Cr bank_settlement_clearing   100,000   money goes back out through the bank
+     * </pre>
+     * Rule: refunds + chargebacks of a payment never exceed what was captured.
+     */
+    private JournalEntry moneyBack(PaymentEvent e, String kind, String label) {
+        String cur = e.currency();
+        events.lockPayment(e.paymentId());
+
+        long captured = events.capturedAmount(e.paymentId(), cur);
+        long alreadyReturned = events.returnedAmount(e.paymentId(), cur);
+        if (Math.addExact(alreadyReturned, e.amount()) > captured) {
+            throw new ExceedsCapturedAmountException(label + " of " + e.amount() + " " + cur + " on " + e.paymentId()
+                    + ": captured " + captured + ", already returned " + alreadyReturned);
+        }
+
+        long merchantAccount = events.merchantPayableAccount(e.merchantId(), cur);
+        return JournalEntry.of(label + " " + e.paymentId(), kind + ":" + e.paymentId(), List.of(
+                debit(merchantAccount, e.amount(), cur),
+                credit(system(BANK), e.amount(), cur)));
     }
 
     /** A posting must be > 0 (a ₹0 line means nothing), so a 0% fee or 0% GST simply has no line. */

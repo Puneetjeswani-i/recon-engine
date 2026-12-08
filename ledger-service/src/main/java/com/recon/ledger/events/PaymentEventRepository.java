@@ -1,6 +1,7 @@
 package com.recon.ledger.events;
 
 import com.recon.common.events.PaymentEvent;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -68,6 +69,47 @@ public class PaymentEventRepository {
                 .update();
         return jdbc.sql("SELECT id FROM accounts WHERE code = :code")
                 .param("code", code)
+                .query(Long.class)
+                .single();
+    }
+
+    // ── refunds and chargebacks ──────────────────────────────────────────────
+
+    /**
+     * Serializes all money-back events of one payment until this transaction ends, so two concurrent
+     * refunds can't both read "nothing refunded yet" and both pass the limit check.
+     * An advisory lock is a lock on a number we choose (here: a hash of the paymentId), not on a row.
+     */
+    public void lockPayment(String paymentId) {
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(:p, 0))) locked")
+                .param("p", paymentId)
+                .query(Integer.class)
+                .single();
+    }
+
+    /** What the bank owes us for this payment's capture, in this currency (0 if not captured). */
+    public long capturedAmount(String paymentId, String currency) {
+        return bankTotal(List.of("capture:" + paymentId), "DEBIT", currency);
+    }
+
+    /** What has already been given back for this payment through refunds and chargebacks. */
+    public long returnedAmount(String paymentId, String currency) {
+        return bankTotal(List.of("refund:" + paymentId, "chargeback:" + paymentId), "CREDIT", currency);
+    }
+
+    private long bankTotal(List<String> references, String direction, String currency) {
+        return jdbc.sql("""
+                        SELECT COALESCE(SUM(p.amount), 0)
+                        FROM postings p
+                        JOIN journal_entries e ON e.id = p.entry_id
+                        JOIN accounts a ON a.id = p.account_id
+                        WHERE e.reference IN (:refs)
+                          AND a.code = 'bank_settlement_clearing'
+                          AND p.direction = :dir
+                          AND p.currency = :cur""")
+                .param("refs", references)
+                .param("dir", direction)
+                .param("cur", currency)
                 .query(Long.class)
                 .single();
     }

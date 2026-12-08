@@ -3,7 +3,10 @@ package com.recon.ledger.events;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.recon.common.events.ChargebackRaised;
 import com.recon.common.events.PaymentCaptured;
+import com.recon.common.events.PaymentEvent;
+import com.recon.common.events.RefundProcessed;
 import com.recon.ledger.domain.Direction;
 import com.recon.ledger.service.CurrencyMismatchException;
 import java.time.Instant;
@@ -179,6 +182,123 @@ class PaymentEventHandlerTest {
         assertThat(claimed(v2)).isFalse();
     }
 
+    // ── refunds and chargebacks ──────────────────────────────────────────────
+
+    @Test
+    void fullRefundIsBorneByTheMerchantAndWeKeepTheFee() {
+        var capture = captured(merchant, 100_000);
+        handler.handle(capture);
+
+        var outcome = handler.handle(refund(capture, 100_000));
+
+        assertThat(lines(outcome.entryId())).containsExactlyInAnyOrder(
+                new Line("merchant_payable:" + merchant + ":INR", Direction.DEBIT, 100_000),
+                new Line("bank_settlement_clearing", Direction.CREDIT, 100_000));
+        assertThat(merchantBalance(merchant)).as("merchant now owes us fee + GST").isEqualTo(-2_360);
+    }
+
+    @Test
+    void partialRefundsAreAllowedUpToTheCapturedAmount() {
+        var capture = captured(merchant, 100_000);
+        handler.handle(capture);
+
+        handler.handle(refund(capture, 70_000));
+        handler.handle(refund(capture, 30_000));     // exactly at the limit: fine
+        var oneTooMany = refund(capture, 1);
+
+        assertThatThrownBy(() -> handler.handle(oneTooMany)).isInstanceOf(ExceedsCapturedAmountException.class);
+        assertThat(claimed(oneTooMany)).isFalse();
+        assertThat(merchantBalance(merchant)).isEqualTo(97_640 - 100_000);
+    }
+
+    @Test
+    void refundOverWhatIsLeftIsRejected() {
+        var capture = captured(merchant, 100_000);
+        handler.handle(capture);
+        handler.handle(refund(capture, 70_000));
+
+        assertThatThrownBy(() -> handler.handle(refund(capture, 40_000)))
+                .isInstanceOf(ExceedsCapturedAmountException.class)
+                .hasMessageContaining("captured 100000, already returned 70000");
+    }
+
+    @Test
+    void chargebacksAndRefundsShareTheSameLimit() {
+        var capture = captured(merchant, 100_000);
+        handler.handle(capture);
+        handler.handle(refund(capture, 60_000));
+
+        assertThatThrownBy(() -> handler.handle(chargeback(capture, 50_000)))
+                .isInstanceOf(ExceedsCapturedAmountException.class);
+
+        var outcome = handler.handle(chargeback(capture, 40_000));
+        assertThat(lines(outcome.entryId())).containsExactlyInAnyOrder(
+                new Line("merchant_payable:" + merchant + ":INR", Direction.DEBIT, 40_000),
+                new Line("bank_settlement_clearing", Direction.CREDIT, 40_000));
+    }
+
+    @Test
+    void refundOfAPaymentNeverCapturedIsRejected() {
+        var neverCaptured = captured(merchant, 100_000);   // built, but never handled
+
+        assertThatThrownBy(() -> handler.handle(refund(neverCaptured, 1)))
+                .isInstanceOf(ExceedsCapturedAmountException.class)
+                .hasMessageContaining("captured 0");
+    }
+
+    @Test
+    void refundInAnotherCurrencyDoesNotUseTheInrCapture() {
+        var capture = captured(merchant, 100_000);
+        handler.handle(capture);
+        var usdRefund = new RefundProcessed(UUID.randomUUID(), 1, Instant.now(), capture.paymentId(), merchant, 100, "USD");
+
+        assertThatThrownBy(() -> handler.handle(usdRefund)).isInstanceOf(ExceedsCapturedAmountException.class);
+    }
+
+    @Test
+    void duplicateRefundIsGivenBackOnce() {
+        var capture = captured(merchant, 100_000);
+        handler.handle(capture);
+        var r = refund(capture, 10_000);
+
+        handler.handle(r);
+        assertThat(handler.handle(r).duplicate()).isTrue();
+        assertThat(merchantBalance(merchant)).isEqualTo(97_640 - 10_000);
+    }
+
+    /** 10 different refunds of ₹300 race on a ₹1000 payment: exactly 3 may succeed, never 4. */
+    @Test
+    void concurrentRefundsNeverExceedTheCapture() throws Exception {
+        var capture = captured(merchant, 100_000);
+        handler.handle(capture);
+
+        int threads = 10;
+        var start = new CountDownLatch(1);
+        List<Future<Boolean>> results = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(threads)) {
+            for (int i = 0; i < threads; i++) {
+                var r = refund(capture, 30_000);
+                Callable<Boolean> task = () -> {
+                    start.await();
+                    try {
+                        handler.handle(r);
+                        return true;
+                    } catch (ExceedsCapturedAmountException rejected) {
+                        return false;
+                    }
+                };
+                results.add(pool.submit(task));
+            }
+            start.countDown();
+        }
+        long succeeded = 0;
+        for (var f : results) {
+            if (f.get()) succeeded++;
+        }
+        assertThat(succeeded).isEqualTo(3);
+        assertThat(merchantBalance(merchant)).isEqualTo(97_640 - 90_000);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     record Line(String account, Direction direction, long amount) {
@@ -204,12 +324,20 @@ class PaymentEventHandlerTest {
         return new PaymentCaptured(UUID.randomUUID(), 1, Instant.now(), "pay_" + UUID.randomUUID(), merchantId, amount, "INR");
     }
 
+    private static RefundProcessed refund(PaymentCaptured c, long amount) {
+        return new RefundProcessed(UUID.randomUUID(), 1, Instant.now(), c.paymentId(), c.merchantId(), amount, c.currency());
+    }
+
+    private static ChargebackRaised chargeback(PaymentCaptured c, long amount) {
+        return new ChargebackRaised(UUID.randomUUID(), 1, Instant.now(), c.paymentId(), c.merchantId(), amount, c.currency());
+    }
+
     private long entriesFor(PaymentCaptured event) {
         return jdbc.sql("SELECT count(*) FROM journal_entries WHERE reference = :r")
                 .param("r", "capture:" + event.paymentId()).query(Long.class).single();
     }
 
-    private boolean claimed(PaymentCaptured event) {
+    private boolean claimed(PaymentEvent event) {
         return jdbc.sql("SELECT count(*) FROM processed_events WHERE event_id = :id")
                 .param("id", event.eventId()).query(Long.class).single() > 0;
     }
