@@ -12,4 +12,28 @@
     <!-- Plain library jar (no spring-boot-maven-plugin): shared event schemas and money types live here. -->
     <artifactId>common</artifactId>
     <name>common</name>
+
+    <dependencies>
+        <!-- Only the annotations (no Jackson runtime): events say how they map to JSON, services do the mapping. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>
