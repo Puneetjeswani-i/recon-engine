@@ -46,8 +46,13 @@ public class SettlementImporter {
     }
 
     public ImportResult importFile(Path file) throws Exception {
+        return importFile(file, file.getFileName().toString());
+    }
+
+    /** @param fileName the name to record (an upload is stored under a generated name) */
+    public ImportResult importFile(Path file, String fileName) throws Exception {
         Fingerprint print = fingerprint(file);
-        long fileId = registerOrResume(file, print);
+        long fileId = registerOrResume(fileName, print);
 
         var params = new JobParametersBuilder()
                 .addLong("fileId", fileId)                          // identifies the run: same file → same run
@@ -74,7 +79,7 @@ public class SettlementImporter {
         return Math.max(10, dataLines / 100);
     }
 
-    private long registerOrResume(Path file, Fingerprint print) {
+    private long registerOrResume(String fileName, Fingerprint print) {
         Optional<Object[]> existing = jdbc.sql("SELECT id, status FROM settlement_files WHERE sha256 = :h")
                 .param("h", print.sha256())
                 .query((rs, n) -> new Object[] {rs.getLong(1), rs.getString(2)})
@@ -82,7 +87,7 @@ public class SettlementImporter {
         if (existing.isPresent()) {
             long id = (long) existing.get()[0];
             if ("COMPLETED".equals(existing.get()[1])) {
-                throw new DuplicateSettlementFileException(file.getFileName().toString(), id);
+                throw new DuplicateSettlementFileException(fileName, id);
             }
             jdbc.sql("UPDATE settlement_files SET status = 'IMPORTING' WHERE id = :id").param("id", id).update();
             return id;
@@ -90,7 +95,7 @@ public class SettlementImporter {
         return jdbc.sql("""
                         INSERT INTO settlement_files (file_name, sha256, data_lines, status)
                         VALUES (:name, :hash, :lines, 'IMPORTING') RETURNING id""")
-                .param("name", file.getFileName().toString())
+                .param("name", fileName)
                 .param("hash", print.sha256())
                 .param("lines", print.dataLines())
                 .query(Long.class)
@@ -113,7 +118,7 @@ public class SettlementImporter {
              var reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             String header = reader.readLine();
             if (!HdfcLineParser.HEADER.equals(header)) {
-                throw new UnsupportedSettlementFileException("unexpected header in " + file.getFileName() + ": " + header);
+                throw new UnsupportedSettlementFileException("unexpected header: " + header);
             }
             while (reader.readLine() != null) {
                 lines++;

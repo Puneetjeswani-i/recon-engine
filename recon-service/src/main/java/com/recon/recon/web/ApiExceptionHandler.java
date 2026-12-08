@@ -1,0 +1,47 @@
+package com.recon.recon.web;
+
+import com.recon.recon.settlement.DuplicateSettlementFileException;
+import com.recon.recon.settlement.UnsupportedSettlementFileException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Errors as RFC 9457 problem+json, like ledger-service.
+ * <pre>
+ *   400  empty upload
+ *   404  no such settlement file
+ *   409  this exact file was already imported
+ *   422  not a format we can read (wrong header)
+ * </pre>
+ */
+@RestControllerAdvice
+public class ApiExceptionHandler {
+
+    @ExceptionHandler(DuplicateSettlementFileException.class)
+    ProblemDetail duplicate(DuplicateSettlementFileException e) {
+        return problem(HttpStatus.CONFLICT, "File already imported", e.getMessage());
+    }
+
+    @ExceptionHandler(UnsupportedSettlementFileException.class)
+    ProblemDetail unsupported(UnsupportedSettlementFileException e) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Unsupported file format", e.getMessage());
+    }
+
+    @ExceptionHandler(SettlementFileNotFoundException.class)
+    ProblemDetail notFound(SettlementFileNotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ProblemDetail badRequest(IllegalArgumentException e) {
+        return problem(HttpStatus.BAD_REQUEST, "Bad request", e.getMessage());
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String title, String detail) {
+        ProblemDetail p = ProblemDetail.forStatusAndDetail(status, detail);
+        p.setTitle(title);
+        return p;
+    }
+}

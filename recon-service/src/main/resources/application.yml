@@ -8,11 +8,22 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 50MB         # a 100k-line settlement file is ~11 MB
+      max-request-size: 50MB
   batch:
     job:
       enabled: false              # don't run jobs at startup; SettlementImporter starts them per file
     jdbc:
       initialize-schema: never    # Spring Batch's tables come from Flyway (V2)
+
+recon:
+  settlement:
+    storage-dir: ./data/settlement-files   # uploaded files are kept: a failed import restarts from them
 
 server:
   port: 8082

@@ -11,3 +11,6 @@ target/
 
 # jqwik remembers failing seeds here (local only)
 .jqwik-database
+
+# uploaded settlement files (local runs)
+**/data/
