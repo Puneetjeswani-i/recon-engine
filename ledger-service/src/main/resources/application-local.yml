@@ -4,6 +4,8 @@ spring:
     url: jdbc:postgresql://localhost:5432/ledger
     username: ledger
     password: ledger
+  kafka:
+    bootstrap-servers: localhost:9092
 
 management:
   endpoint:

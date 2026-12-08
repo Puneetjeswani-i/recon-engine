@@ -1,0 +1,6 @@
+# Test-only overrides (config/ beats the main application.yml, so only these keys change).
+# Most tests don't need Kafka: no listener, no topics, no broker connection.
+# Tests that do need it turn it back on with @SpringBootTest(properties = "ledger.kafka.enabled=true").
+ledger:
+  kafka:
+    enabled: false

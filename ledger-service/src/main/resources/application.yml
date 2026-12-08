@@ -17,6 +17,21 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  kafka:
+    consumer:
+      group-id: ledger-service
+      auto-offset-reset: earliest    # a brand-new consumer group starts from the oldest event, not "now"
+      # (offsets are never auto-committed: Spring commits them itself, see ack-mode)
+    listener:
+      ack-mode: record               # commit the offset after EACH record, once handle() has returned
+
+ledger:
+  kafka:
+    enabled: true                    # tests that don't need Kafka switch this off (src/test/resources/config)
+    retry:                           # temporary failures only; permanent ones go to the DLT at once
+      initial-interval: 1s
+      max-interval: 60s
+      max-retries: 6                 # 1+2+4+8+16+32 s ≈ 1 minute of retrying, then the DLT
 
 server:
   port: 8081
