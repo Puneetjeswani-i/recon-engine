@@ -124,7 +124,16 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - Spring Batch job: read CSV → validate → store in `settlement_lines` (raw + normalized).
   - Job is restartable: crash it halfway, restart, no duplicate lines.
   - Bonus: ISO 20022 `camt.053` XML reader.
-- **Done when:** a 100k-line file imports; a forced crash + restart produces identical results.
+- **Done when:**
+  - [x] a 100k-line file imports; a forced crash + restart produces identical results (`CrashAndRestartTest`:
+        100,001 lines, crash in chunk 43, the restart reads only the remaining 58,001 and equals a clean import
+        line for line, ~6 s)
+  - [x] fake bank file generator (`simulator`, `BankFileCli`; conventions ✍️ by me) with a truth file of injected
+        issues: missing, duplicated, delayed rows, batched UTR payouts, truncated bank fees, HDFC refs, dd-MM-yyyy
+  - [x] Spring Batch import: SHA-256 duplicate-file check, raw + normalized lines, bad lines → `settlement_rejects`,
+        more than max(10, 1%) rejects fails the file; `POST /settlement-files` upload API
+  - [ ] bonus: ISO 20022 `camt.053` reader (skipped for now)
+  - [x] learning-log entry written
 
 ---
 

@@ -67,3 +67,20 @@
   fixed it (without it: ₹1200 refunded on ₹1000 in 3 of 5 runs).
 - **Decisions:** JSON events + a `version` field (no schema registry yet); the ledger owns pricing; the merchant
   bears refunds and we keep our fee; DLT classification (option B); outbox with SKIP LOCKED (option A).
+
+## M5 — Bank settlement file ingestion
+- **Built:** a fake HDFC settlement file generator (bank conventions ✍️ me) with a truth file of every injected
+  problem, and a Spring Batch import in recon-service with an upload API.
+- **Learned:** settlement is late (T+1, skipping weekends), batched (one UTR pays hundreds of transactions) and
+  net of the bank's own fee. The bank truncates where we round HALF_UP, so amounts can differ by a paisa.
+- **Learned:** Spring Batch chunks = N lines per transaction, and the reader's position is saved in the SAME
+  transaction as the rows. A restart resumes from the last committed chunk instead of line 1.
+- **Learned:** two layers against duplicates on restart: saved reader state (don't re-read) and
+  UNIQUE (file_id, line_number) (ignore if re-read anyway). Turning off the first, the data was still identical.
+- **Learned:** keep the raw line next to the parsed columns: it's the evidence, and lets us re-parse after a fix.
+- **Gotcha:** a date parser must be STRICT, or "31-02-2026" quietly becomes 3 March.
+- **Gotcha:** `clean verify` wipes `target/`, including generated demo files. A fixed seed regenerates them exactly.
+- **For M6:** a payment with two partial refunds looks exactly like a duplicate row in the bank file (same
+  payment, same type). Matching will need the amount, and an "ambiguous" outcome.
+- **Decisions:** flat CSV with rupee decimals; generator reads the ledger's real postings; bad lines are skipped
+  into a rejects table (option A); SHA-256 to refuse re-uploads before parsing anything.
