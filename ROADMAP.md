@@ -100,7 +100,19 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - If your payment gateway isn't wired yet, build a small **event simulator** that produces realistic traffic.
   - `ledger-service` consumes events → posts journal entries; dedupe on event ID; DLQ after N retries.
   - Ledger publishes `EntryPosted` via outbox for `recon-service`.
-- **Done when:** kill the consumer mid-stream, restart it, and balances are still exact.
+- **Done when:**
+  - [x] kill the consumer mid-stream, restart it, and balances are still exact (`KillTheConsumerTest`: the ledger
+        runs as its own JVM and is `kill -9`'d at ~30% and ~65% of 1,000 messages; all 900 distinct events posted
+        exactly once, every balance exact to the paisa)
+  - [x] events in `common` (JSON, `version`, validated); simulator module (`./mvnw -pl simulator -am spring-boot:run`)
+  - [x] dedupe on eventId in the same transaction (`processed_events`); permanent errors → DLT at once,
+        temporary → exponential backoff, then DLT
+  - [x] fee/GST from `merchant_pricing`, HALF_UP in basis points (`Fees.percentOf`, ✍️ by me); per-merchant payables;
+        refunds + chargebacks capped at the captured amount (advisory lock per payment)
+  - [x] `EntryPosted` via transactional outbox, `FOR UPDATE SKIP LOCKED` poller
+  - [x] learning-log entry written
+  - Live run: 1,000 simulated events → 956 entries + 44 duplicates skipped, DLT empty, trial balance 0
+    (`docs/screenshots/m4-*.png`)
 
 ### M5. Bank settlement file ingestion
 - **Learn:** how settlements really work (T+1, net of MDR + GST, batched payouts, late refunds),

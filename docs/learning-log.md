@@ -48,3 +48,22 @@
 - **Gotcha:** `SpringApplicationBuilder.properties()` has the lowest priority, so `application-local.yml`
   overrode the test DB URL. Command-line args win.
 - **Gotcha:** surefire doesn't run `*Properties` classes by default; they had to be added to the includes.
+
+## M4 — Payment events from Kafka
+- **Built:** payment events in `common`, a Kafka consumer that posts one journal entry per event, retries + a
+  dead-letter topic, per-merchant payables, refunds/chargebacks, a transactional outbox (`EntryPosted`), and a
+  traffic simulator. `Fees.percentOf` (HALF_UP in basis points) ✍️ me.
+- **Learned:** Kafka only orders messages within a partition, so the key must be the thing whose events need
+  order: `paymentId`. `eventId` spreads load but lets a refund overtake its capture.
+- **Learned:** at-least-once delivery + dedupe on `eventId` in the SAME transaction = exactly-once *effects*.
+  Proved it by `kill -9`-ing the consumer twice during 1,000 events: every balance exact.
+- **Learned:** permanent errors (unknown merchant, bad JSON) go to the DLT at once; retrying them only blocks the
+  partition. Temporary errors (DB down) retry with backoff.
+- **Learned:** the outbox fixes "DB committed but Kafka never heard": write the message in the same transaction,
+  send it later. `FOR UPDATE SKIP LOCKED` lets several pollers share the work; without it they sent 2–4 copies.
+- **Gotcha:** `(x + 5000) / 10000` rounding needs headroom above `x` and overflows near `Long.MAX_VALUE`;
+  whole/remainder doesn't.
+- **Gotcha:** two refunds at the same moment can both pass "refunded ≤ captured". An advisory lock per payment
+  fixed it (without it: ₹1200 refunded on ₹1000 in 3 of 5 runs).
+- **Decisions:** JSON events + a `version` field (no schema registry yet); the ledger owns pricing; the merchant
+  bears refunds and we keep our fee; DLT classification (option B); outbox with SKIP LOCKED (option A).
