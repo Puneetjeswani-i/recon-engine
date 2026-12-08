@@ -39,7 +39,7 @@ import tools.jackson.core.JacksonException;
 @ConditionalOnProperty(name = "ledger.kafka.enabled", havingValue = "true")
 public class KafkaConfig {
 
-    static final int PARTITIONS = 3;
+    static final int PARTITIONS = Topics.PARTITIONS;
 
     @Bean
     NewTopic paymentsTopic() {

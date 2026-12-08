@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: simulator
+  main:
+    web-application-type: none
+  kafka:
+    bootstrap-servers: localhost:9092   # docker compose
+    producer:
+      acks: all
+
+# Defaults; override on the command line, e.g. --sim.count=5000 --sim.rate=200
+sim:
+  count: 1000
+  rate: 50
+  merchants: m_demo,m_premium          # seeded by ledger migration V5
+  refund-ratio: 0.15
+  chargeback-ratio: 0.02
+  duplicate-ratio: 0.05
+  seed: 0

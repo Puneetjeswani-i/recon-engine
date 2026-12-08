@@ -3,6 +3,9 @@ package com.recon.common.events;
 /** Kafka topic names, in one place so producer and consumer can't drift apart. */
 public final class Topics {
 
+    /** Partitions of every topic: whoever creates a topic first must agree, or key → partition mapping breaks. */
+    public static final int PARTITIONS = 3;
+
     /** {@link PaymentEvent}s, keyed by paymentId. */
     public static final String PAYMENTS = "payments";
 
