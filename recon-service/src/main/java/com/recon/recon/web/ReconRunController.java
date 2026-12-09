@@ -44,8 +44,13 @@ public class ReconRunController {
     public record OutcomeTotal(long count, long amount) {
     }
 
+    /** @param matchedByRule MATCHED split by the rule that matched it, with that rule's share of our txns */
     public record Summary(long id, LocalDate from, LocalDate to, String status, int internalCount, int bankCount,
-                          Map<String, OutcomeTotal> outcomes, double matchRatePercent) {
+                          Map<String, OutcomeTotal> outcomes, double matchRatePercent,
+                          Map<String, RuleTotal> matchedByRule) {
+    }
+
+    public record RuleTotal(long count, long amount, double percentOfInternal) {
     }
 
     public record Result(String outcome, String rule, Double confidence, Long entryId, Long settlementLineId,
@@ -81,9 +86,21 @@ public class ReconRunController {
 
         int internalCount = (int) run[3];
         long matched = outcomes.get("MATCHED").count();
-        double rate = internalCount == 0 ? 100.0 : Math.round(matched * 10_000.0 / internalCount) / 100.0;
+        Map<String, RuleTotal> byRule = new TreeMap<>();
+        jdbc.sql("""
+                        SELECT rule, count(*), COALESCE(sum(amount), 0) FROM match_results
+                        WHERE run_id = :id AND outcome = 'MATCHED' GROUP BY rule""")
+                .param("id", id)
+                .query((rs, n) -> byRule.put(rs.getString(1),
+                        new RuleTotal(rs.getLong(2), rs.getLong(3), percent(rs.getLong(2), internalCount))))
+                .list();
         return new Summary(id, (LocalDate) run[0], (LocalDate) run[1], (String) run[2], internalCount, (int) run[4],
-                outcomes, rate);
+                outcomes, internalCount == 0 ? 100.0 : percent(matched, internalCount), byRule);
+    }
+
+    /** Two decimals, e.g. 99.27. */
+    private static double percent(long part, long whole) {
+        return whole == 0 ? 0.0 : Math.round(part * 10_000.0 / whole) / 100.0;
     }
 
     @GetMapping("/{id}/results")

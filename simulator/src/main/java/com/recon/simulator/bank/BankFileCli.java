@@ -14,8 +14,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <pre>
  * ./mvnw -pl simulator -am spring-boot:run \
  *   -Dspring-boot.run.main-class=com.recon.simulator.bank.BankFileCli \
- *   -Dspring-boot.run.arguments="2026-12-08 2026-12-08 target/hdfc-settlement.csv 42"
+ *   -Dspring-boot.run.arguments="2026-12-08 2026-12-08 target/hdfc-settlement.csv 42 m_premium"
  * </pre>
+ * The optional 5th argument: merchants (comma-separated) the bank pays in aggregated lines.
  * Reads the ledger at {@code LEDGER_DB_URL} (default: the docker-compose database).
  * Writes {@code <out>} and {@code <out>.truth.json} (what was made missing, duplicated or delayed).
  */
@@ -23,7 +24,7 @@ public final class BankFileCli {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 3) {
-            System.err.println("usage: BankFileCli <from yyyy-MM-dd> <to yyyy-MM-dd> <out.csv> [seed]");
+            System.err.println("usage: BankFileCli <from yyyy-MM-dd> <to yyyy-MM-dd> <out.csv> [seed] [aggregated,merchants]");
             System.exit(2);
         }
         LocalDate from = LocalDate.parse(args[0]);
@@ -37,7 +38,11 @@ public final class BankFileCli {
 
         try (var db = DriverManager.getConnection(url, user, password)) {
             var txns = LedgerTxnReader.read(db, from, to);
-            var result = BankFileGenerator.generate(txns, MessConfig.realistic(seed));
+            var mess = MessConfig.realistic(seed);
+            if (args.length > 4) {
+                mess = mess.aggregating(args[4].split(","));
+            }
+            var result = BankFileGenerator.generate(txns, mess);
             if (out.getParent() != null) {
                 Files.createDirectories(out.getParent());
             }

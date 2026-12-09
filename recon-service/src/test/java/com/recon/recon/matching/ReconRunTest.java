@@ -284,6 +284,8 @@ class ReconRunTest {
         assertThat(created).bodyJson().extractingPath("$.outcomes.UNMATCHED_INTERNAL.amount").isEqualTo(5_000);
         assertThat(created).bodyJson().extractingPath("$.outcomes.DUPLICATE.count").isEqualTo(0);
         assertThat(created).bodyJson().extractingPath("$.matchRatePercent").isEqualTo(50.0);
+        assertThat(created).bodyJson().extractingPath("$.matchedByRule.EXACT.count").isEqualTo(1);
+        assertThat(created).bodyJson().extractingPath("$.matchedByRule.EXACT.percentOfInternal").isEqualTo(50.0);
 
         Number id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8), "$.id");
         assertThat(mvc.get().uri("/recon-runs/{id}/results?outcome=UNMATCHED_INTERNAL", id)).hasStatusOk()
