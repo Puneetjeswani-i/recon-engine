@@ -51,7 +51,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").hasRole(ADMIN)
                         .requestMatchers("/users/**").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.POST, "/settlement-files", "/recon-runs").hasAnyRole(MAKER, ADMIN)
-                        .requestMatchers(HttpMethod.GET, "/settlement-files/**", "/recon-runs/**").hasAnyRole(MAKER, CHECKER, ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/settlement-files/**", "/recon-runs/**", "/breaks", "/breaks/**").hasAnyRole(MAKER, CHECKER, ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/breaks/*/assign", "/breaks/*/comments").hasAnyRole(MAKER, CHECKER)
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(rolesFromToken())));
         return http.build();

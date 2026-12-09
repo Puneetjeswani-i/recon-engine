@@ -35,9 +35,12 @@ public class ReconRunService {
     private final NamedParameterJdbcTemplate batch;
     private final List<MatchRule> rules;
 
-    public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch) {
+    private final com.recon.recon.breaks.BreakService breaks;
+
+    public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch, com.recon.recon.breaks.BreakService breaks) {
         this.jdbc = jdbc;
         this.batch = batch;
+        this.breaks = breaks;
         this.rules = List.of(new ExactMatchRule(), new AmountDateRule(), new PayoutRule());   // strictest first
     }
 
@@ -76,6 +79,7 @@ public class ReconRunService {
                 INSERT INTO match_results (run_id, outcome, rule, confidence, entry_id, settlement_line_id, payment_id, type, amount)
                 VALUES (:run, :outcome, :rule, :confidence, :entry, :line, :payment, :type, :amount)""",
                 rows.toArray(MapSqlParameterSource[]::new));
+        breaks.syncFromRun(runId, from, to);     // open / keep / auto-resolve the work items, same transaction
         jdbc.sql("""
                         UPDATE recon_runs SET status = 'COMPLETED', internal_count = :i, bank_count = :b, finished_at = now()
                         WHERE id = :id""")

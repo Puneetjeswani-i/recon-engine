@@ -26,6 +26,11 @@ public class UserRepository {
                 .param("u", username).query(UserRepository::map).optional();
     }
 
+    public Optional<UserAccount> findById(long id) {
+        return jdbc.sql("SELECT id, username, password_hash, roles, enabled FROM users WHERE id = :id")
+                .param("id", id).query(UserRepository::map).optional();
+    }
+
     public List<UserAccount> findAll() {
         return jdbc.sql("SELECT id, username, password_hash, roles, enabled FROM users ORDER BY id")
                 .query(UserRepository::map).list();

@@ -34,6 +34,16 @@ public class ApiExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
     }
 
+    @ExceptionHandler(com.recon.recon.breaks.BreakNotFoundException.class)
+    ProblemDetail breakNotFound(RuntimeException e) {
+        return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
+    }
+
+    @ExceptionHandler(com.recon.recon.breaks.BreakConflictException.class)
+    ProblemDetail breakConflict(RuntimeException e) {
+        return problem(HttpStatus.CONFLICT, "Not possible in this state", e.getMessage());
+    }
+
     @ExceptionHandler(ReconRunNotFoundException.class)
     ProblemDetail runNotFound(ReconRunNotFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
