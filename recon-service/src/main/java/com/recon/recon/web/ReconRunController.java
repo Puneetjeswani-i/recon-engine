@@ -48,8 +48,8 @@ public class ReconRunController {
                           Map<String, OutcomeTotal> outcomes, double matchRatePercent) {
     }
 
-    public record Result(String outcome, String rule, Long entryId, Long settlementLineId, String paymentId,
-                         String type, long amount) {
+    public record Result(String outcome, String rule, Double confidence, Long entryId, Long settlementLineId,
+                         String paymentId, String type, long amount) {
     }
 
     @PostMapping
@@ -94,11 +94,12 @@ public class ReconRunController {
         }
         summary(id);   // 404 if the run doesn't exist
         return jdbc.sql("""
-                        SELECT outcome, rule, entry_id, settlement_line_id, payment_id, type, amount
+                        SELECT outcome, rule, confidence, entry_id, settlement_line_id, payment_id, type, amount
                         FROM match_results WHERE run_id = :id AND outcome = :o ORDER BY id LIMIT :limit""")
                 .param("id", id).param("o", outcome).param("limit", Math.clamp(limit, 1, 1_000))
-                .query((rs, n) -> new Result(rs.getString(1), rs.getString(2), (Long) rs.getObject(3),
-                        (Long) rs.getObject(4), rs.getString(5), rs.getString(6), rs.getLong(7)))
+                .query((rs, n) -> new Result(rs.getString(1), rs.getString(2),
+                        rs.getBigDecimal(3) == null ? null : rs.getBigDecimal(3).doubleValue(),
+                        (Long) rs.getObject(4), (Long) rs.getObject(5), rs.getString(6), rs.getString(7), rs.getLong(8)))
                 .list();
     }
 }

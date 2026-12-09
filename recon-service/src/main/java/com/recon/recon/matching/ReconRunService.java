@@ -3,6 +3,7 @@ package com.recon.recon.matching;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,15 +13,23 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Runs reconciliation for a period of TRANSACTION dates:
  * <ol>
- *   <li>internal side: ledger_txns in the period, minus entries that were reversed;</li>
- *   <li>bank side: settlement lines with txn_date in the period, from COMPLETED files (any file: a delayed
- *       row in a later file still belongs to its transaction date);</li>
+ *   <li>internal side: ledger_txns, minus entries that were reversed;</li>
+ *   <li>bank side: settlement lines from COMPLETED files (any file: a delayed row in a later file still belongs
+ *       to its transaction date);</li>
+ *   <li>both sides are loaded {@link #WINDOW_DAYS} wider than the period, because the bank may date a
+ *       transaction a day off. Those extra items are only OFFERED as partners;</li>
  *   <li>each rule takes what the previous ones left; what nobody placed is UNMATCHED_INTERNAL / UNMATCHED_BANK;</li>
- *   <li>every outcome is stored; the run is never changed afterwards.</li>
+ *   <li>a result is stored only by the run that OWNS it, so no result is reported by two runs:
+ *       MATCHED and UNMATCHED_INTERNAL by the run whose period holds our txn's date, UNMATCHED_BANK and
+ *       DUPLICATE by the run whose period holds the bank line's date;</li>
+ *   <li>the run is never changed afterwards.</li>
  * </ol>
  */
 @Service
 public class ReconRunService {
+
+    /** How far the bank's transaction date may be from ours. */
+    public static final int WINDOW_DAYS = 1;
 
     private final JdbcClient jdbc;
     private final NamedParameterJdbcTemplate batch;
@@ -29,7 +38,7 @@ public class ReconRunService {
     public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch) {
         this.jdbc = jdbc;
         this.batch = batch;
-        this.rules = List.of(new ExactMatchRule());   // M7 adds fuzzy rules after this one
+        this.rules = List.of(new ExactMatchRule(), new AmountDateRule());   // strictest first
     }
 
     @Transactional
@@ -40,8 +49,9 @@ public class ReconRunService {
         long runId = jdbc.sql("INSERT INTO recon_runs (period_from, period_to, status) VALUES (:f, :t, 'RUNNING') RETURNING id")
                 .param("f", from).param("t", to).query(Long.class).single();
 
-        List<InternalTxn> internal = loadInternal(from, to);
-        List<BankLine> bank = loadBank(from, to);
+        List<InternalTxn> internal = loadInternal(from.minusDays(WINDOW_DAYS), to.plusDays(WINDOW_DAYS));
+        List<BankLine> bank = loadBank(from.minusDays(WINDOW_DAYS), to.plusDays(WINDOW_DAYS));
+        Predicate<LocalDate> inPeriod = d -> !d.isBefore(from) && !d.isAfter(to);
 
         List<MapSqlParameterSource> rows = new ArrayList<>();
         List<InternalTxn> leftInternal = internal;
@@ -49,23 +59,29 @@ public class ReconRunService {
         for (MatchRule rule : rules) {
             RuleResult r = rule.apply(leftInternal, leftBank);
             checkEverythingAccountedFor(rule, leftInternal, leftBank, r);
-            r.matches().forEach(m -> rows.add(row(runId, "MATCHED", rule.name(), m.internal().entryId(), m.bank().lineId(),
-                    m.internal().paymentId(), m.internal().type(), m.internal().amount())));
-            r.duplicates().forEach(b -> rows.add(row(runId, "DUPLICATE", rule.name(), null, b.lineId(), b.paymentId(), b.type(), b.gross())));
+            r.matches().stream().filter(m -> inPeriod.test(m.internal().txnDate()))
+                    .forEach(m -> rows.add(row(runId, "MATCHED", rule.name(), m.confidence(), m.internal().entryId(),
+                            m.bank().lineId(), m.internal().paymentId(), m.internal().type(), m.internal().amount())));
+            r.duplicates().stream().filter(b -> inPeriod.test(b.txnDate()))
+                    .forEach(b -> rows.add(row(runId, "DUPLICATE", rule.name(), null, null, b.lineId(), b.paymentId(), b.type(), b.gross())));
             leftInternal = r.leftoverInternal();
             leftBank = r.leftoverBank();
         }
-        leftInternal.forEach(t -> rows.add(row(runId, "UNMATCHED_INTERNAL", null, t.entryId(), null, t.paymentId(), t.type(), t.amount())));
-        leftBank.forEach(b -> rows.add(row(runId, "UNMATCHED_BANK", null, null, b.lineId(), b.paymentId(), b.type(), b.gross())));
+        leftInternal.stream().filter(t -> inPeriod.test(t.txnDate()))
+                .forEach(t -> rows.add(row(runId, "UNMATCHED_INTERNAL", null, null, t.entryId(), null, t.paymentId(), t.type(), t.amount())));
+        leftBank.stream().filter(b -> inPeriod.test(b.txnDate()))
+                .forEach(b -> rows.add(row(runId, "UNMATCHED_BANK", null, null, null, b.lineId(), b.paymentId(), b.type(), b.gross())));
 
         batch.batchUpdate("""
-                INSERT INTO match_results (run_id, outcome, rule, entry_id, settlement_line_id, payment_id, type, amount)
-                VALUES (:run, :outcome, :rule, :entry, :line, :payment, :type, :amount)""",
+                INSERT INTO match_results (run_id, outcome, rule, confidence, entry_id, settlement_line_id, payment_id, type, amount)
+                VALUES (:run, :outcome, :rule, :confidence, :entry, :line, :payment, :type, :amount)""",
                 rows.toArray(MapSqlParameterSource[]::new));
         jdbc.sql("""
                         UPDATE recon_runs SET status = 'COMPLETED', internal_count = :i, bank_count = :b, finished_at = now()
                         WHERE id = :id""")
-                .param("i", internal.size()).param("b", bank.size()).param("id", runId).update();
+                .param("i", internal.stream().filter(t -> inPeriod.test(t.txnDate())).count())
+                .param("b", bank.stream().filter(b -> inPeriod.test(b.txnDate())).count())
+                .param("id", runId).update();
         return runId;
     }
 
@@ -79,10 +95,10 @@ public class ReconRunService {
         }
     }
 
-    private static MapSqlParameterSource row(long run, String outcome, String rule, Long entry, Long line,
+    private static MapSqlParameterSource row(long run, String outcome, String rule, Double confidence, Long entry, Long line,
                                              String payment, String type, long amount) {
         return new MapSqlParameterSource()
-                .addValue("run", run).addValue("outcome", outcome).addValue("rule", rule)
+                .addValue("run", run).addValue("outcome", outcome).addValue("rule", rule).addValue("confidence", confidence)
                 .addValue("entry", entry).addValue("line", line)
                 .addValue("payment", payment).addValue("type", type).addValue("amount", amount);
     }

@@ -181,17 +181,58 @@ class ReconRunTest {
     }
 
     @Test
-    void aLineWithoutOurReferenceIsAnUnmatchedBankLine() {
+    void aLineWithoutOurReferenceIsMatchedByAmountAndDate() {
         LocalDate day = freshDay();
         long f = file("COMPLETED");
-        long line = theirs(f, "pay_o", "SALE", 4_000, day);
+        long line = theirs(f, "pay_o", "SALE", 4_000, day.plusDays(1));
         jdbc.sql("UPDATE settlement_lines SET payment_id = NULL, bank_ref = 'HDFCREF000000042' WHERE id = :id").param("id", line).update();
         ours("pay_o", "CAPTURE", 4_000, day);
 
         long run = runs.run(day, day);
 
-        // Rule 1 can't pair them; that's Rule 2's job (M7)
-        assertThat(results(run)).containsExactly("UNMATCHED_BANK:?:SALE:4000", "UNMATCHED_INTERNAL:pay_o:SALE:4000");
+        assertThat(jdbc.sql("SELECT outcome || ':' || rule || ':' || confidence || ':' || settlement_line_id FROM match_results WHERE run_id = :r")
+                .param("r", run).query(String.class).single()).isEqualTo("MATCHED:AMOUNT_DATE:0.70:" + line);
+    }
+
+    @Test
+    void anExactMatchIsCertain() {
+        LocalDate day = freshDay();
+        long f = file("COMPLETED");
+        ours("pay_p", "CAPTURE", 4_000, day);
+        theirs(f, "pay_p", "SALE", 4_000, day);
+
+        long run = runs.run(day, day);
+
+        assertThat(jdbc.sql("SELECT rule || ':' || confidence FROM match_results WHERE run_id = :r")
+                .param("r", run).query(String.class).single()).isEqualTo("EXACT:1.00");
+    }
+
+    @Test
+    void aLineTheBankDatedADayLaterMatchesAcrossThePeriodEdge() {
+        LocalDate day = freshDay();
+        long f = file("COMPLETED");
+        ours("pay_q", "CAPTURE", 6_000, day);
+        theirs(f, "pay_q", "SALE", 6_000, day.plusDays(1));      // the bank's day ended at 23:00
+
+        long runForOurDay = runs.run(day, day);
+        long runForTheBanksDay = runs.run(day.plusDays(1), day.plusDays(1));
+
+        assertThat(results(runForOurDay)).containsExactly("MATCHED:pay_q:SALE:6000");
+        assertThat(results(runForTheBanksDay)).as("the match belongs to our txn's run; no false break here").isEmpty();
+        assertThat(jdbc.sql("SELECT internal_count || ':' || bank_count FROM recon_runs WHERE id = :r")
+                .param("r", runForTheBanksDay).query(String.class).single()).isEqualTo("0:1");
+    }
+
+    @Test
+    void aDuplicateIsReportedByTheRunThatOwnsTheBankLine() {
+        LocalDate day = freshDay();
+        long f = file("COMPLETED");
+        ours("pay_r", "CAPTURE", 6_000, day);
+        theirs(f, "pay_r", "SALE", 6_000, day.plusDays(1));
+        theirs(f, "pay_r", "SALE", 6_000, day.plusDays(1));
+
+        assertThat(results(runs.run(day, day))).containsExactly("MATCHED:pay_r:SALE:6000");
+        assertThat(results(runs.run(day.plusDays(1), day.plusDays(1)))).containsExactly("DUPLICATE:pay_r:SALE:6000");
     }
 
     @Test
