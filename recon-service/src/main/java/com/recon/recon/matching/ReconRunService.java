@@ -1,0 +1,115 @@
+package com.recon.recon.matching;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Runs reconciliation for a period of TRANSACTION dates:
+ * <ol>
+ *   <li>internal side: ledger_txns in the period, minus entries that were reversed;</li>
+ *   <li>bank side: settlement lines with txn_date in the period, from COMPLETED files (any file: a delayed
+ *       row in a later file still belongs to its transaction date);</li>
+ *   <li>each rule takes what the previous ones left; what nobody placed is UNMATCHED_INTERNAL / UNMATCHED_BANK;</li>
+ *   <li>every outcome is stored; the run is never changed afterwards.</li>
+ * </ol>
+ */
+@Service
+public class ReconRunService {
+
+    private final JdbcClient jdbc;
+    private final NamedParameterJdbcTemplate batch;
+    private final List<MatchRule> rules;
+
+    public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch) {
+        this.jdbc = jdbc;
+        this.batch = batch;
+        this.rules = List.of(new ExactMatchRule());   // M7 adds fuzzy rules after this one
+    }
+
+    @Transactional
+    public long run(LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("from " + from + " is after to " + to);
+        }
+        long runId = jdbc.sql("INSERT INTO recon_runs (period_from, period_to, status) VALUES (:f, :t, 'RUNNING') RETURNING id")
+                .param("f", from).param("t", to).query(Long.class).single();
+
+        List<InternalTxn> internal = loadInternal(from, to);
+        List<BankLine> bank = loadBank(from, to);
+
+        List<MapSqlParameterSource> rows = new ArrayList<>();
+        List<InternalTxn> leftInternal = internal;
+        List<BankLine> leftBank = bank;
+        for (MatchRule rule : rules) {
+            RuleResult r = rule.apply(leftInternal, leftBank);
+            checkEverythingAccountedFor(rule, leftInternal, leftBank, r);
+            r.matches().forEach(m -> rows.add(row(runId, "MATCHED", rule.name(), m.internal().entryId(), m.bank().lineId(),
+                    m.internal().paymentId(), m.internal().type(), m.internal().amount())));
+            r.duplicates().forEach(b -> rows.add(row(runId, "DUPLICATE", rule.name(), null, b.lineId(), b.paymentId(), b.type(), b.gross())));
+            leftInternal = r.leftoverInternal();
+            leftBank = r.leftoverBank();
+        }
+        leftInternal.forEach(t -> rows.add(row(runId, "UNMATCHED_INTERNAL", null, t.entryId(), null, t.paymentId(), t.type(), t.amount())));
+        leftBank.forEach(b -> rows.add(row(runId, "UNMATCHED_BANK", null, null, b.lineId(), b.paymentId(), b.type(), b.gross())));
+
+        batch.batchUpdate("""
+                INSERT INTO match_results (run_id, outcome, rule, entry_id, settlement_line_id, payment_id, type, amount)
+                VALUES (:run, :outcome, :rule, :entry, :line, :payment, :type, :amount)""",
+                rows.toArray(MapSqlParameterSource[]::new));
+        jdbc.sql("""
+                        UPDATE recon_runs SET status = 'COMPLETED', internal_count = :i, bank_count = :b, finished_at = now()
+                        WHERE id = :id""")
+                .param("i", internal.size()).param("b", bank.size()).param("id", runId).update();
+        return runId;
+    }
+
+    /** A rule that loses or invents items would make the run silently wrong, so check it every time. */
+    private static void checkEverythingAccountedFor(MatchRule rule, List<InternalTxn> internal, List<BankLine> bank, RuleResult r) {
+        int internalOut = r.matches().size() + r.leftoverInternal().size();
+        int bankOut = r.matches().size() + r.duplicates().size() + r.leftoverBank().size();
+        if (internalOut != internal.size() || bankOut != bank.size()) {
+            throw new IllegalStateException("rule " + rule.name() + " lost or invented items: internal " + internal.size()
+                    + " in, " + internalOut + " out; bank " + bank.size() + " in, " + bankOut + " out");
+        }
+    }
+
+    private static MapSqlParameterSource row(long run, String outcome, String rule, Long entry, Long line,
+                                             String payment, String type, long amount) {
+        return new MapSqlParameterSource()
+                .addValue("run", run).addValue("outcome", outcome).addValue("rule", rule)
+                .addValue("entry", entry).addValue("line", line)
+                .addValue("payment", payment).addValue("type", type).addValue("amount", amount);
+    }
+
+    private List<InternalTxn> loadInternal(LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                        SELECT t.entry_id, t.payment_id,
+                               CASE t.kind WHEN 'CAPTURE' THEN 'SALE' ELSE t.kind END, t.amount, t.txn_date
+                        FROM ledger_txns t
+                        WHERE t.txn_date BETWEEN :f AND :t
+                          AND NOT EXISTS (SELECT 1 FROM ledger_reversals r WHERE r.reversed_entry_id = t.entry_id)
+                        ORDER BY t.entry_id""")
+                .param("f", from).param("t", to)
+                .query((rs, n) -> new InternalTxn(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
+                        rs.getObject(5, LocalDate.class)))
+                .list();
+    }
+
+    private List<BankLine> loadBank(LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                        SELECT l.id, l.payment_id, l.type, l.gross, l.txn_date
+                        FROM settlement_lines l JOIN settlement_files f ON f.id = l.file_id
+                        WHERE f.status = 'COMPLETED' AND l.txn_date BETWEEN :f AND :t
+                        ORDER BY l.file_id, l.line_number""")
+                .param("f", from).param("t", to)
+                .query((rs, n) -> new BankLine(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
+                        rs.getObject(5, LocalDate.class)))
+                .list();
+    }
+}

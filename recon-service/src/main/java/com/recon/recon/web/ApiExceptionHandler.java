@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * Errors as RFC 9457 problem+json, like ledger-service.
  * <pre>
- *   400  empty upload
- *   404  no such settlement file
+ *   400  empty upload, bad run period
+ *   404  no such settlement file or recon run
  *   409  this exact file was already imported
  *   422  not a format we can read (wrong header)
  * </pre>
@@ -31,6 +31,11 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(SettlementFileNotFoundException.class)
     ProblemDetail notFound(SettlementFileNotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
+    }
+
+    @ExceptionHandler(ReconRunNotFoundException.class)
+    ProblemDetail runNotFound(ReconRunNotFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
     }
 
