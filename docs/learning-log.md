@@ -105,3 +105,25 @@
   rest. Ops will need a way to void a wrong file.
 - **Decisions:** consume `ledger.entries` rather than read the ledger DB (option A); runs by transaction date
   (option A); exact match key = (paymentId, type, gross).
+
+## M7 — Matching v2: fuzzy and one-to-many
+- **Built:** a messier pretend bank (mangled references, shifted dates, aggregated payouts), a ±1 day window
+  with run ownership, confidence per match, `AmountDateRule` ✍️ me and `PayoutRule` ✍️ me, and the match rate
+  per rule in the run summary.
+- **Learned:** strictest rule first. A fuzzy rule running before exact can steal an item that had a perfect
+  partner and turn one sure match into a wrong match plus a false break.
+- **Learned:** a fuzzy match must be unambiguous BOTH ways: one candidate for the line, AND that txn wanted by one
+  line only. First-come-first-served matched one txn to two lines; the service's exactly-once check caught it.
+- **Learned:** the "date window" was mostly about WHICH rows a run loads, not the rule: shifted lines with our
+  reference were never hard, they were just outside the period. Fix: load ±1 day on both sides, and give every
+  result one owner run so nothing is reported twice.
+- **Learned:** subset matching explodes. Bound it: group first (merchant, type, day), try the whole group (O(n)),
+  then all-but-one (O(n)), then stop. Live, a payout missing 4 of 396 sales would need C(396,4) ≈ 10⁹ tries: the
+  rule correctly gave it to a human instead of guessing.
+- **Learned:** recon's `ledger_txns` is a projection of the topic. A new column (merchant) was filled by replaying
+  `ledger.entries` into a fresh database with a new consumer group (see docs/ops.md).
+- **Gotcha:** a truncated reference like `HDFC/261208/3F2A9C1B` still looks valid and decodes to the WRONG
+  payment id. An unreadable reference is safer than a misread one.
+- **Gotcha:** one-to-many broke the "every bank line out exactly once" check; rules now declare `oneToMany()`.
+- **Decisions:** import undecodable references with a null payment id (option a); ±1 day window with ownership
+  (a); strict Rule 2 with confidence 0.9 / 0.7 (a); merchant from the postings, rebuilt by replay (a).

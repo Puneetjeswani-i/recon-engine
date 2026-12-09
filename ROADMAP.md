@@ -167,6 +167,19 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - ✍️ Rule 3: one bank payout ↔ many internal txns (group by merchant + settlement date first).
   - Rule ordering + confidence score per match; every match records *which rule* matched it.
 - **Done when:** match rate on messy generated data is measured and reported per rule.
+  - [x] messier bank (`bank-sim`): mangled references (bank's own HDFCREF…), dates shifted by its 23:00 cut-off,
+        aggregated merchants (one line per type and day, `HDFC/MID/<MERCHANT>`), all in the truth file
+  - [x] ±1 day window on both sides, and every result belongs to exactly one run (ours by our txn date, the bank's by
+        its line date), so nothing is reported twice; `confidence` per match
+  - [x] ✍️ Rule 2 `AmountDateRule`: reference-less lines on type + gross + date ±1, only if unambiguous BOTH ways
+  - [x] ✍️ Rule 3 `PayoutRule`: one payout ↔ many txns of a merchant/type/day: whole group (0.95) or all but exactly
+        one (0.80), O(n); anything else goes to a human
+  - [x] measured per rule (test, realistic mess, 3,499 txns): EXACT 3,307 + AMOUNT_DATE 26 + PAYOUT 138 = 99.20%;
+        the 28 unmatched are exactly the 28 the bank never paid. `GET /recon-runs/{id}/summary` → `matchedByRule`
+  - [x] live run (M4 data, m_premium aggregated, projection rebuilt by replay): EXACT 474, AMOUNT_DATE 6, PAYOUT 76;
+        the m_premium SALE payout had 4 payments missing, beyond the bound → 1 UNMATCHED_BANK + its 392 sales
+        unmatched (58.16%). Correctly not guessed: a break for M8
+  - [x] learning-log entry written
 
 ### M8. Breaks, adjustments & maker-checker
 - **Learn:** Spring Security with JWT + roles, maker-checker (four-eyes) controls, audit trails.
