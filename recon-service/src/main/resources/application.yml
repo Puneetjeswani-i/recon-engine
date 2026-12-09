@@ -15,6 +15,12 @@ spring:
     multipart:
       max-file-size: 50MB         # a 100k-line settlement file is ~11 MB
       max-request-size: 50MB
+  kafka:
+    consumer:
+      group-id: recon-service
+      auto-offset-reset: earliest   # a new recon-service reads the ledger's history from the start
+    listener:
+      ack-mode: record
   batch:
     job:
       enabled: false              # don't run jobs at startup; SettlementImporter starts them per file
@@ -22,6 +28,8 @@ spring:
       initialize-schema: never    # Spring Batch's tables come from Flyway (V2)
 
 recon:
+  kafka:
+    enabled: true                         # tests that don't need Kafka switch it off (src/test/resources/config)
   settlement:
     storage-dir: ./data/settlement-files   # uploaded files are kept: a failed import restarts from them
 

@@ -1,5 +1,7 @@
 # Production: every secret and host comes from the environment, nothing is hard-coded.
 spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

@@ -1,5 +1,7 @@
 # Local development against `docker compose up -d`.
 spring:
+  kafka:
+    bootstrap-servers: localhost:9092
   datasource:
     url: jdbc:postgresql://localhost:5432/recon
     username: recon

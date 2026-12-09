@@ -1,0 +1,5 @@
+# Test-only overrides (config/ beats the main application.yml). Most tests don't need Kafka.
+# Tests that do: @SpringBootTest(properties = "recon.kafka.enabled=true").
+recon:
+  kafka:
+    enabled: false
