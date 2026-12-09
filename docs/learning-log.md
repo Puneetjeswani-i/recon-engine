@@ -84,3 +84,24 @@
   payment, same type). Matching will need the amount, and an "ambiguous" outcome.
 - **Decisions:** flat CSV with rupee decimals; generator reads the ledger's real postings; bad lines are skipped
   into a rejects table (option A); SHA-256 to refuse re-uploads before parsing anything.
+
+## M6 — Matching v1: exact matching
+- **Built:** recon's own copy of the internal side (consumes `ledger.entries`), recon runs as immutable records,
+  a rule pipeline, the run API, and `ExactMatchRule` ✍️ me. The bank generator moved to a plain `bank-sim`
+  module so recon's tests can produce real bank files.
+- **Learned:** match on GROSS: the fee is the bank's deduction and gets its own check later. Matching on net
+  would turn every fee rounding difference into a break.
+- **Learned:** "same payment, same type" isn't a duplicate: two partial refunds of ₹300 are legit. Pair one-to-one
+  by count (a queue per key, `poll()` so a txn can't be used twice); only a line whose key already matched and has
+  no partner left is a DUPLICATE. `peek()` would match one txn to both lines.
+- **Learned:** runs cover TRANSACTION dates, and any imported file counts. A delayed row is UNMATCHED_INTERNAL
+  after the T+1 file and MATCHED once the late file arrives, in a NEW run; the old run stays as it was (history).
+- **Learned:** a rule must account for every input exactly once; the service checks that after each rule instead
+  of trusting it.
+- **Gotcha:** reversals have a different Kafka key than their payment, so they can arrive before the entry they
+  reverse. Stored in their own table, applied when loading.
+- **Gotcha:** the live run showed 950 DUPLICATEs: the hand-broken file from M5 was a different SHA-256, so it was
+  accepted, and 948 of its lines repeat file 1. Hash checks only catch byte-identical re-sends; recon catches the
+  rest. Ops will need a way to void a wrong file.
+- **Decisions:** consume `ledger.entries` rather than read the ledger DB (option A); runs by transaction date
+  (option A); exact match key = (paymentId, type, gross).

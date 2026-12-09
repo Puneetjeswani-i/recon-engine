@@ -146,6 +146,18 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - ✍️ Rule 1: exact match on normalized reference + amount.
   - `POST /recon-runs` (date range), `GET /recon-runs/{id}/summary`.
 - **Done when:** on clean generated data, 100% match; known injected issues show up as unmatched.
+  - [x] recon-service builds its own copy of the internal side from `ledger.entries` (`ledger_txns`, reversals
+        kept separately because they can arrive first)
+  - [x] runs over a transaction-date period, immutable; rule pipeline with an "every item out exactly once" check;
+        `POST /recon-runs`, `GET /recon-runs/{id}/summary`, `GET /recon-runs/{id}/results?outcome=`
+  - [x] ✍️ `ExactMatchRule`: (payment, type, gross) paired one-to-one by count, so two equal refunds are two
+        matches and one refund reported twice is a DUPLICATE
+  - [x] `ReconAgainstBankFileTest` (bank generator moved to the plain `bank-sim` module): clean file 100% MATCHED;
+        messy file → missing + delayed unmatched after the T+1 file, only the missing ones after the late file,
+        duplicates as DUPLICATE
+  - [x] live run on the M4 data: 956 txns, 949 MATCHED, 7 UNMATCHED_INTERNAL = exactly the 7 MISSING in the
+        truth file, both injected duplicates flagged (plus 948 from the hand-broken copy imported in M5)
+  - [x] learning-log entry written
 
 ### M7. Matching v2 — fuzzy & one-to-many
 - **Learn:** tolerance matching, expected-fee calculation, subset matching and why it explodes
