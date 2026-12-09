@@ -38,7 +38,7 @@ public class ReconRunService {
     public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch) {
         this.jdbc = jdbc;
         this.batch = batch;
-        this.rules = List.of(new ExactMatchRule(), new AmountDateRule());   // strictest first
+        this.rules = List.of(new ExactMatchRule(), new AmountDateRule(), new PayoutRule());   // strictest first
     }
 
     @Transactional
@@ -85,14 +85,31 @@ public class ReconRunService {
         return runId;
     }
 
-    /** A rule that loses or invents items would make the run silently wrong, so check it every time. */
+    /**
+     * A rule that loses or invents items would make the run silently wrong, so check it every time: every input
+     * comes out exactly once. The one exception: a one-to-many rule's bank line appears in each of its matches.
+     */
     private static void checkEverythingAccountedFor(MatchRule rule, List<InternalTxn> internal, List<BankLine> bank, RuleResult r) {
-        int internalOut = r.matches().size() + r.leftoverInternal().size();
-        int bankOut = r.matches().size() + r.duplicates().size() + r.leftoverBank().size();
-        if (internalOut != internal.size() || bankOut != bank.size()) {
+        List<Long> internalOut = new ArrayList<>();
+        r.matches().forEach(m -> internalOut.add(m.internal().entryId()));
+        r.leftoverInternal().forEach(t -> internalOut.add(t.entryId()));
+
+        List<Long> matchedLines = r.matches().stream().map(m -> m.bank().lineId()).toList();
+        List<Long> bankOut = new ArrayList<>(rule.oneToMany() ? matchedLines.stream().distinct().toList() : matchedLines);
+        r.duplicates().forEach(b -> bankOut.add(b.lineId()));
+        r.leftoverBank().forEach(b -> bankOut.add(b.lineId()));
+
+        boolean internalOk = sameExactlyOnce(internalOut, internal.stream().map(InternalTxn::entryId).toList());
+        boolean bankOk = sameExactlyOnce(bankOut, bank.stream().map(BankLine::lineId).toList());
+        if (!internalOk || !bankOk) {
             throw new IllegalStateException("rule " + rule.name() + " lost or invented items: internal " + internal.size()
-                    + " in, " + internalOut + " out; bank " + bank.size() + " in, " + bankOut + " out");
+                    + " in, " + internalOut.size() + " out; bank " + bank.size() + " in, " + bankOut.size() + " out");
         }
+    }
+
+    private static boolean sameExactlyOnce(List<Long> out, List<Long> in) {
+        return out.size() == in.size() && new java.util.HashSet<>(out).size() == out.size()
+                && new java.util.HashSet<>(out).equals(new java.util.HashSet<>(in));
     }
 
     private static MapSqlParameterSource row(long run, String outcome, String rule, Double confidence, Long entry, Long line,
@@ -106,26 +123,26 @@ public class ReconRunService {
     private List<InternalTxn> loadInternal(LocalDate from, LocalDate to) {
         return jdbc.sql("""
                         SELECT t.entry_id, t.payment_id,
-                               CASE t.kind WHEN 'CAPTURE' THEN 'SALE' ELSE t.kind END, t.amount, t.txn_date
+                               CASE t.kind WHEN 'CAPTURE' THEN 'SALE' ELSE t.kind END, t.amount, t.txn_date, t.merchant_id
                         FROM ledger_txns t
                         WHERE t.txn_date BETWEEN :f AND :t
                           AND NOT EXISTS (SELECT 1 FROM ledger_reversals r WHERE r.reversed_entry_id = t.entry_id)
                         ORDER BY t.entry_id""")
                 .param("f", from).param("t", to)
                 .query((rs, n) -> new InternalTxn(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
-                        rs.getObject(5, LocalDate.class)))
+                        rs.getObject(5, LocalDate.class), rs.getString(6)))
                 .list();
     }
 
     private List<BankLine> loadBank(LocalDate from, LocalDate to) {
         return jdbc.sql("""
-                        SELECT l.id, l.payment_id, l.type, l.gross, l.txn_date
+                        SELECT l.id, l.payment_id, l.type, l.gross, l.txn_date, l.merchant_id
                         FROM settlement_lines l JOIN settlement_files f ON f.id = l.file_id
                         WHERE f.status = 'COMPLETED' AND l.txn_date BETWEEN :f AND :t
                         ORDER BY l.file_id, l.line_number""")
                 .param("f", from).param("t", to)
                 .query((rs, n) -> new BankLine(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
-                        rs.getObject(5, LocalDate.class)))
+                        rs.getObject(5, LocalDate.class), rs.getString(6)))
                 .list();
     }
 }

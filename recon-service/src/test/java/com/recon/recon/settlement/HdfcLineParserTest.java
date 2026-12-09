@@ -40,6 +40,21 @@ class HdfcLineParserTest {
         assertThat(l.net()).isEqualTo(5);
     }
 
+    @Test
+    void anAggregatedLineCarriesTheMerchantInsteadOfAPayment() {
+        var l = HdfcLineParser.parse(1, new RawLine(2,
+                "09-12-2026,HDFCN2612090000001,HDFC/MID/M_PREMIUM,08-12-2026,SALE,4000.00,16.00,2.88,3981.12"));
+
+        assertThat(l.merchantId()).isEqualTo("m_premium");
+        assertThat(l.paymentId()).isNull();
+        assertThat(l.gross()).isEqualTo(400_000);
+    }
+
+    @Test
+    void anItemizedLineHasNoMerchant() {
+        assertThat(HdfcLineParser.parse(7, new RawLine(2, GOOD)).merchantId()).isNull();
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"HDFCREF000123456", "ICICI/261208/AB", "HDFC/261208/ab", "HDFC/2612/3F2A"})
     void aReferenceThatIsNotOursIsKeptWithoutAPaymentId(String bankRef) {

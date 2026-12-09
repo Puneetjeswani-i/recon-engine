@@ -160,6 +160,37 @@ class BankFileGeneratorTest {
     }
 
     @Test
+    void anAggregatedMerchantGetsOneLinePerTypeAndDayAddingUpWhatWasPaid() {
+        List<LedgerTxn> txns = new ArrayList<>();
+        var random = new Random(5);
+        for (int i = 0; i < 4_000; i++) {
+            String merchant = i % 10 == 0 ? "m_agg" : "m_item";
+            var kind = i % 7 == 0 ? LedgerTxn.Kind.REFUND : LedgerTxn.Kind.CAPTURE;
+            txns.add(new LedgerTxn(kind, "pay_" + UUID.randomUUID(), 1 + random.nextInt(1_000_000),
+                    LocalDate.of(2026, 12, 7).plusDays(i % 3), merchant));
+        }
+
+        var result = BankFileGenerator.generate(txns, MessConfig.exactOnly(9).aggregating("m_agg"));
+
+        var payouts = result.rows().stream().filter(r -> r.bankRef().equals("HDFC/MID/M_AGG")).toList();
+        assertThat(payouts).hasSize(6);                                   // 2 types × 3 days
+        Map<String, String> missing = new HashMap<>();
+        result.issues().stream().filter(i -> i.kind().equals("MISSING")).forEach(i -> missing.put(i.paymentId() + "|" + i.type(), "x"));
+        for (BankRow p : payouts) {
+            long expected = txns.stream()
+                    .filter(t -> "m_agg".equals(t.merchantId()) && t.kind().bankType.equals(p.type()) && t.txnDate().equals(p.txnDate()))
+                    .filter(t -> !missing.containsKey(t.paymentId() + "|" + t.kind().bankType))
+                    .mapToLong(LedgerTxn::amount).sum();
+            assertThat(p.gross()).isEqualTo(expected);
+            assertThat(p.net()).isEqualTo(p.gross() - p.fee() - p.gst());
+        }
+        assertThat(result.rows()).noneMatch(r -> r.bankRef().contains("M_ITEM"));
+        long aggregatedIssues = result.issues().stream().filter(i -> i.kind().equals("AGGREGATED")).count();
+        long aggMissing = result.issues().stream().filter(i -> i.kind().equals("MISSING") && i.detail().contains("HDFC/MID")).count();
+        assertThat(aggregatedIssues + aggMissing).isEqualTo(txns.stream().filter(t -> "m_agg".equals(t.merchantId())).count());
+    }
+
+    @Test
     void withTheNewKindsSwitchedOffTheFileIsExactlyAsBefore() {
         var off = new MessConfig(0.01, 0.005, 0.02, 0, 0, 500, 42);
         assertThat(BankFileGenerator.generate(LEDGER, off).issues())

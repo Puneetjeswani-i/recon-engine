@@ -10,7 +10,8 @@ public record SettlementLine(
         LocalDate settlementDate,
         String utr,
         String bankRef,
-        String paymentId,
+        String paymentId,          // null when the bank didn't use our reference
+        String merchantId,         // set on aggregated lines (HDFC/MID/…), null otherwise
         LocalDate txnDate,
         String type,
         long gross,

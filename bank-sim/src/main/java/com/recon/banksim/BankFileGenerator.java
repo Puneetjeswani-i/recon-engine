@@ -26,8 +26,13 @@ public final class BankFileGenerator {
         List<BankRow> rows = new ArrayList<>();
         List<InjectedIssue> issues = new ArrayList<>();
 
+        List<LedgerTxn> toAggregate = new ArrayList<>();
         for (LedgerTxn t : txns) {
             String type = t.kind().bankType;
+            if (t.merchantId() != null && mess.aggregatedMerchants().contains(t.merchantId())) {
+                toAggregate.add(t);
+                continue;
+            }
             if (random.nextDouble() < mess.missingRate()) {
                 issues.add(new InjectedIssue("MISSING", t.paymentId(), type, "not in the file"));
                 continue;
@@ -57,7 +62,46 @@ public final class BankFileGenerator {
                 issues.add(new InjectedIssue("DUPLICATE", t.paymentId(), type, "sent twice"));
             }
         }
+        aggregate(toAggregate, mess, random, rows, issues);
         return new Result(batch(rows, mess.batchSize()), issues);
+    }
+
+    /**
+     * One line per (merchant, type, txn date): gross, fee and GST are the sums of the per-payment amounts (each fee
+     * truncated per payment, as for itemized rows). A payment can be missing from its line; a delay moves the
+     * whole line.
+     */
+    private static void aggregate(List<LedgerTxn> txns, MessConfig mess, Random random, List<BankRow> rows,
+                                  List<InjectedIssue> issues) {
+        record Group(String merchant, String type, LocalDate txnDate) {
+        }
+        java.util.Map<Group, List<LedgerTxn>> groups = new java.util.LinkedHashMap<>();
+        for (LedgerTxn t : txns) {
+            groups.computeIfAbsent(new Group(t.merchantId(), t.kind().bankType, t.txnDate()), g -> new ArrayList<>()).add(t);
+        }
+        groups.forEach((g, members) -> {
+            String ref = BankConventions.merchantRef(g.merchant());
+            boolean delayed = random.nextDouble() < mess.delayedRate();
+            LocalDate settles = BankConventions.settlementDate(g.txnDate(), delayed, random);
+            long gross = 0, fee = 0, gst = 0;
+            for (LedgerTxn t : members) {
+                if (random.nextDouble() < mess.missingRate()) {
+                    issues.add(new InjectedIssue("MISSING", t.paymentId(), g.type(), "left out of " + ref));
+                    continue;
+                }
+                long f = BankConventions.bankFee(t.amount(), g.type());
+                gross += t.amount();
+                fee += f;
+                gst += BankConventions.bankGst(f);
+                issues.add(new InjectedIssue("AGGREGATED", t.paymentId(), g.type(), "in " + ref + " " + g.txnDate()));
+            }
+            if (gross > 0) {
+                if (delayed) {
+                    issues.add(new InjectedIssue("DELAYED", ref, g.type(), "settles " + settles));
+                }
+                rows.add(new BankRow(settles, null, ref, g.txnDate(), g.type(), gross, fee, gst, gross - fee - gst));
+            }
+        });
     }
 
     /**

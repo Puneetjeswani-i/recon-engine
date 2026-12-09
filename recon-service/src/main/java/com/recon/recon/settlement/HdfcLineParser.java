@@ -22,6 +22,7 @@ public final class HdfcLineParser {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final Pattern AMOUNT = Pattern.compile("\\d{1,15}\\.\\d{2}");
     private static final Pattern BANK_REF = Pattern.compile("HDFC/\\d{6}/([0-9A-F-]+)");
+    private static final Pattern MERCHANT_REF = Pattern.compile("HDFC/MID/([A-Z0-9_]+)");
     private static final Pattern UTR = Pattern.compile("[A-Z]{4}N\\d{13}");
     private static final Set<String> TYPES = Set.of("SALE", "REFUND", "CHARGEBACK");
 
@@ -50,6 +51,9 @@ public final class HdfcLineParser {
         // the fuzzy rules (M7) try amount + date instead.
         var ref = BANK_REF.matcher(bankRef);
         String paymentId = ref.matches() ? normalizePaymentId(ref.group(1)) : null;
+        // An aggregated line: one line for many payments of one merchant (rule 3 matches it).
+        var mid = MERCHANT_REF.matcher(bankRef);
+        String merchantId = mid.matches() ? mid.group(1).toLowerCase() : null;
         LocalDate txnDate = date(f[3], "txn_date");
         String type = f[4].trim();
         if (!TYPES.contains(type)) {
@@ -69,7 +73,7 @@ public final class HdfcLineParser {
             throw new InvalidLineException("settled " + settlementDate + " before the transaction " + txnDate);
         }
         return new SettlementLine(fileId, line.lineNumber(), text, settlementDate, utr, bankRef,
-                paymentId, txnDate, type, gross, fee, gst, net);
+                paymentId, merchantId, txnDate, type, gross, fee, gst, net);
     }
 
     /** The bank's {@code 3F2A9C-...} back to our {@code pay_3f2a9c-...}. */

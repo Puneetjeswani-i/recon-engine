@@ -13,4 +13,9 @@ public interface MatchRule {
     String name();
 
     RuleResult apply(List<InternalTxn> internal, List<BankLine> bank);
+
+    /** True if one bank line may pay MANY internal txns (a payout). Otherwise every match is one-to-one. */
+    default boolean oneToMany() {
+        return false;
+    }
 }

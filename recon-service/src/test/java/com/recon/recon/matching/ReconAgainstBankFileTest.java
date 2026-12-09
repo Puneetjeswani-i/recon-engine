@@ -45,6 +45,7 @@ class ReconAgainstBankFileTest {
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
     static final AtomicLong ENTRY_IDS = new AtomicLong(1);
+    static final String AGGREGATED_MERCHANT = "m_agg";
 
     @Autowired
     SettlementImporter importer;
@@ -156,6 +157,62 @@ class ReconAgainstBankFileTest {
                 missing.size(), mangled.size(), shifted.size(), duplicated.size());
     }
 
+    /**
+     * M7 done-when: every kind of mess, including one merchant the bank pays in aggregated lines, measured per
+     * rule. Rule 3 can explain a payout line when nothing, or exactly one payment, is missing from it.
+     */
+    @Test
+    void everyRuleIsMeasuredOnTheFullMess() throws Exception {
+        LocalDate day = monday(2031, 11);
+        List<LedgerTxn> txns = ledgerDay(day, 3_000, new Random(4));
+        var bank = BankFileGenerator.generate(txns, MessConfig.realistic(11).aggregating(AGGREGATED_MERCHANT));
+        List<String> missing = keys(bank.issues(), "MISSING");
+        List<String> ambiguousMangled = keys(bank.issues(), "MANGLED_REF").stream()
+                .filter(keys(bank.issues(), "DUPLICATE")::contains).toList();
+        importFile("hdfc-all.csv", bank.rows());
+
+        long run = runs.run(day, day);
+
+        // what rule 3 should do with each of the aggregated merchant's groups (type + date)
+        long expectPayoutMatches = 0, unpaidInGroupsBeyondTheBound = 0, payoutLinesBeyondTheBound = 0;
+        var groups = txns.stream().filter(t -> AGGREGATED_MERCHANT.equals(t.merchantId()))
+                .collect(java.util.stream.Collectors.groupingBy(t -> t.kind().bankType));
+        for (List<LedgerTxn> group : groups.values()) {
+            List<LedgerTxn> unpaid = group.stream().filter(t -> missing.contains(t.paymentId() + ":" + t.kind().bankType)).toList();
+            if (unpaid.size() == group.size()) {
+                continue;                                               // no line at all
+            }
+            boolean oneUnambiguous = unpaid.size() == 1
+                    && group.stream().filter(t -> t.amount() == unpaid.get(0).amount()).count() == 1;
+            if (unpaid.isEmpty() || oneUnambiguous) {
+                expectPayoutMatches += group.size() - unpaid.size();
+            } else {
+                unpaidInGroupsBeyondTheBound += group.size() - unpaid.size();
+                payoutLinesBeyondTheBound++;
+            }
+        }
+        var perRule = new java.util.TreeMap<String, Long>();
+        jdbc.sql("SELECT rule, count(*) FROM match_results WHERE run_id = :r AND outcome = 'MATCHED' GROUP BY rule")
+                .param("r", run).query((rs, n) -> perRule.put(rs.getString(1), rs.getLong(2))).list();
+
+        assertThat(perRule.getOrDefault("PAYOUT", 0L)).isEqualTo(expectPayoutMatches);
+        assertThat(expectPayoutMatches).as("the mess should give rule 3 something to do").isPositive();
+        assertThat(outcomes(run, "UNMATCHED_INTERNAL"))
+                .hasSize(missing.size() + ambiguousMangled.size() + (int) unpaidInGroupsBeyondTheBound);
+        assertThat(jdbc.sql("""
+                        SELECT count(*) FROM match_results r
+                        JOIN ledger_txns t ON t.entry_id = r.entry_id JOIN settlement_lines l ON l.id = r.settlement_line_id
+                        WHERE r.run_id = :r AND r.rule = 'PAYOUT'
+                          AND (t.merchant_id <> l.merchant_id OR t.txn_date <> l.txn_date)""")
+                .param("r", run).query(Long.class).single()).as("a payout only pays its own merchant's day").isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM match_results WHERE run_id = :r AND outcome = 'UNMATCHED_BANK' AND rule IS NULL")
+                .param("r", run).query(Long.class).single()).isGreaterThanOrEqualTo(payoutLinesBeyondTheBound);
+
+        long matched = perRule.values().stream().mapToLong(Long::longValue).sum();
+        System.out.printf("M7 per rule: %d txns → %s = %d matched (%.2f%%); unmatched %d (truth: %d missing)%n",
+                txns.size(), perRule, matched, 100.0 * matched / txns.size(), outcomes(run, "UNMATCHED_INTERNAL").size(), missing.size());
+    }
+
     // ---- helpers ----
 
     /**
@@ -167,24 +224,26 @@ class ReconAgainstBankFileTest {
         List<LedgerTxn> txns = new ArrayList<>();
         for (int i = 0; i < payments; i++) {
             String pay = "pay_" + UUID.randomUUID();
+            String merchant = i % 25 == 0 ? AGGREGATED_MERCHANT : "m_item";     // 4% of payments
             long amount = 100 + random.nextLong(1_000_000);
-            txns.add(new LedgerTxn(Kind.CAPTURE, pay, amount, day));
+            txns.add(new LedgerTxn(Kind.CAPTURE, pay, amount, day, merchant));
             double roll = random.nextDouble();
             if (roll < 0.10) {
-                txns.add(new LedgerTxn(Kind.REFUND, pay, amount / 3 + 1, day));
+                txns.add(new LedgerTxn(Kind.REFUND, pay, amount / 3 + 1, day, merchant));
             } else if (roll < 0.13) {
-                txns.add(new LedgerTxn(Kind.REFUND, pay, amount / 4 + 1, day));
-                txns.add(new LedgerTxn(Kind.REFUND, pay, amount / 4 + 1, day));
+                txns.add(new LedgerTxn(Kind.REFUND, pay, amount / 4 + 1, day, merchant));
+                txns.add(new LedgerTxn(Kind.REFUND, pay, amount / 4 + 1, day, merchant));
             } else if (roll < 0.14) {
-                txns.add(new LedgerTxn(Kind.CHARGEBACK, pay, amount, day));
+                txns.add(new LedgerTxn(Kind.CHARGEBACK, pay, amount, day, merchant));
             }
         }
         for (LedgerTxn t : txns) {
             jdbc.sql("""
-                            INSERT INTO ledger_txns (entry_id, event_id, payment_id, kind, amount, currency, txn_date)
-                            VALUES (:id, :ev, :p, :k, :a, 'INR', :d)""")
+                            INSERT INTO ledger_txns (entry_id, event_id, payment_id, kind, amount, currency, txn_date, merchant_id)
+                            VALUES (:id, :ev, :p, :k, :a, 'INR', :d, :m)""")
                     .param("id", ENTRY_IDS.getAndIncrement()).param("ev", UUID.randomUUID()).param("p", t.paymentId())
-                    .param("k", t.kind().name()).param("a", t.amount()).param("d", t.txnDate()).update();
+                    .param("k", t.kind().name()).param("a", t.amount()).param("d", t.txnDate())
+                    .param("m", t.merchantId()).update();
         }
         return txns;
     }

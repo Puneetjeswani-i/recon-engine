@@ -48,9 +48,9 @@ class LedgerTxnReaderTest {
             var txns = LedgerTxnReader.read(db, LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 8));
 
             assertThat(txns).containsExactly(
-                    new LedgerTxn(LedgerTxn.Kind.CAPTURE, "pay_a", 100_000, LocalDate.of(2026, 12, 8)),
-                    new LedgerTxn(LedgerTxn.Kind.REFUND, "pay_a", 30_000, LocalDate.of(2026, 12, 8)),
-                    new LedgerTxn(LedgerTxn.Kind.CHARGEBACK, "pay_b", 5_000, LocalDate.of(2026, 12, 8)));
+                    new LedgerTxn(LedgerTxn.Kind.CAPTURE, "pay_a", 100_000, LocalDate.of(2026, 12, 8), "m"),
+                    new LedgerTxn(LedgerTxn.Kind.REFUND, "pay_a", 30_000, LocalDate.of(2026, 12, 8), "m"),
+                    new LedgerTxn(LedgerTxn.Kind.CHARGEBACK, "pay_b", 5_000, LocalDate.of(2026, 12, 8), "m"));
         }
     }
 }
