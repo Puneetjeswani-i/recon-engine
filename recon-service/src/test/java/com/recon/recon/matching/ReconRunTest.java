@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import com.recon.recon.security.Auth;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -274,7 +275,7 @@ class ReconRunTest {
         theirs(f, "pay_m", "SALE", 10_000, day);
         ours("pay_n", "CAPTURE", 5_000, day);
 
-        MvcTestResult created = mvc.post().uri("/recon-runs").contentType(MediaType.APPLICATION_JSON)
+        MvcTestResult created = mvc.post().with(Auth.maker()).uri("/recon-runs").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"from\":\"" + day + "\",\"to\":\"" + day + "\"}").exchange();
 
         assertThat(created).hasStatus(HttpStatus.CREATED);
@@ -288,21 +289,21 @@ class ReconRunTest {
         assertThat(created).bodyJson().extractingPath("$.matchedByRule.EXACT.percentOfInternal").isEqualTo(50.0);
 
         Number id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8), "$.id");
-        assertThat(mvc.get().uri("/recon-runs/{id}/results?outcome=UNMATCHED_INTERNAL", id)).hasStatusOk()
+        assertThat(mvc.get().with(Auth.maker()).uri("/recon-runs/{id}/results?outcome=UNMATCHED_INTERNAL", id)).hasStatusOk()
                 .bodyJson().extractingPath("$[0].paymentId").isEqualTo("pay_n");
     }
 
     @Test
     void apiUnknownRunIs404() {
-        assertThat(mvc.get().uri("/recon-runs/999999/summary")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().with(Auth.maker()).uri("/recon-runs/999999/summary")).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
     void apiBadRequestsAre400() {
-        assertThat(mvc.post().uri("/recon-runs").contentType(MediaType.APPLICATION_JSON)
+        assertThat(mvc.post().with(Auth.maker()).uri("/recon-runs").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"from\":\"2026-12-09\",\"to\":\"2026-12-08\"}")).hasStatus(HttpStatus.BAD_REQUEST);
-        assertThat(mvc.post().uri("/recon-runs").contentType(MediaType.APPLICATION_JSON)
+        assertThat(mvc.post().with(Auth.maker()).uri("/recon-runs").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"from\":\"2026-12-09\"}")).hasStatus(HttpStatus.BAD_REQUEST);
-        assertThat(mvc.get().uri("/recon-runs/1/results?outcome=BOGUS")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(mvc.get().with(Auth.maker()).uri("/recon-runs/1/results?outcome=BOGUS")).hasStatus(HttpStatus.BAD_REQUEST);
     }
 }

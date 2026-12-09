@@ -11,3 +11,13 @@ management:
   endpoint:
     health:
       show-details: always   # fine locally; never expose details publicly in prod
+
+recon:
+  security:
+    # DEV ONLY. Production reads RECON_JWT_SECRET from the environment.
+    jwt-secret: local-dev-secret-not-for-production-0123456789
+    dev-users:                      # created at startup when the users table is empty
+      - { username: alice, password: alice-password, roles: [OPS_MAKER] }
+      - { username: bob,   password: bob-password,   roles: [OPS_CHECKER] }
+      - { username: carol, password: carol-password, roles: [OPS_MAKER, OPS_CHECKER] }
+      - { username: admin, password: admin-password, roles: [ADMIN] }

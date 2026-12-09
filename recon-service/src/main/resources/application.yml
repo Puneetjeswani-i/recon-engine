@@ -30,6 +30,9 @@ spring:
 recon:
   kafka:
     enabled: true                         # tests that don't need Kafka switch it off (src/test/resources/config)
+  security:
+    jwt-secret: ${RECON_JWT_SECRET:}       # required, at least 32 bytes; never commit a real one
+    token-ttl: 1h
   settlement:
     storage-dir: ./data/settlement-files   # uploaded files are kept: a failed import restarts from them
 

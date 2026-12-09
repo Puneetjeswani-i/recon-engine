@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import com.recon.recon.security.Auth;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -58,9 +59,9 @@ class SettlementFileApiTest {
         assertThat(created).bodyJson().extractingPath("$.rejected").isEqualTo(1);
 
         Number id = (Number) com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(StandardCharsets.UTF_8), "$.id");
-        assertThat(mvc.get().uri("/settlement-files/{id}", id)).hasStatusOk()
+        assertThat(mvc.get().with(Auth.maker()).uri("/settlement-files/{id}", id)).hasStatusOk()
                 .bodyJson().extractingPath("$.status").isEqualTo("COMPLETED");
-        assertThat(mvc.get().uri("/settlement-files/{id}/rejects", id)).hasStatusOk()
+        assertThat(mvc.get().with(Auth.maker()).uri("/settlement-files/{id}/rejects", id)).hasStatusOk()
                 .bodyJson().extractingPath("$[0].lineNumber").isEqualTo(43);
     }
 
@@ -78,18 +79,18 @@ class SettlementFileApiTest {
     @Test
     void wrongHeaderIsUnprocessable() {
         var file = new MockMultipartFile("file", "icici.csv", "text/csv", "date,ref,amount\n".getBytes(StandardCharsets.UTF_8));
-        assertThat(mvc.post().uri("/settlement-files").multipart().file(file)).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(mvc.post().with(Auth.maker()).uri("/settlement-files").multipart().file(file)).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @Test
     void emptyUploadIsABadRequest() {
         var file = new MockMultipartFile("file", "empty.csv", "text/csv", new byte[0]);
-        assertThat(mvc.post().uri("/settlement-files").multipart().file(file)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(mvc.post().with(Auth.maker()).uri("/settlement-files").multipart().file(file)).hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void unknownFileIsNotFound() {
-        assertThat(mvc.get().uri("/settlement-files/{id}", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().with(Auth.maker()).uri("/settlement-files/{id}", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -103,7 +104,7 @@ class SettlementFileApiTest {
     private MvcTestResult upload(String name, List<String> lines) {
         String body = HEADER + "\n" + String.join("\n", lines) + "\n";
         var file = new MockMultipartFile("file", name, "text/csv", body.getBytes(StandardCharsets.UTF_8));
-        return mvc.post().uri("/settlement-files").multipart().file(file).exchange();
+        return mvc.post().with(Auth.maker()).uri("/settlement-files").multipart().file(file).exchange();
     }
 
     private static List<String> lines(int n, long seed) {
