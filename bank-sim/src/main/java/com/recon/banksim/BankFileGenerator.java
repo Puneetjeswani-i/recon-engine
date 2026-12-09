@@ -33,14 +33,24 @@ public final class BankFileGenerator {
                 continue;
             }
             boolean delayed = random.nextDouble() < mess.delayedRate();
-            LocalDate settles = BankConventions.settlementDate(t.txnDate(), delayed, random);
+            // the new kinds draw only when switched on, so older configs + seeds still give the same file
+            LocalDate bankTxnDate = t.txnDate();
+            if (mess.dateShiftRate() > 0 && random.nextDouble() < mess.dateShiftRate()) {
+                bankTxnDate = bankTxnDate.plusDays(1);
+                issues.add(new InjectedIssue("DATE_SHIFTED", t.paymentId(), type, "bank dated it " + bankTxnDate));
+            }
+            String bankRef = BankConventions.bankRef(t.paymentId(), bankTxnDate);
+            if (mess.mangledRefRate() > 0 && random.nextDouble() < mess.mangledRefRate()) {
+                bankRef = "HDFCREF" + "%09d".formatted(random.nextInt(1_000_000_000));
+                issues.add(new InjectedIssue("MANGLED_REF", t.paymentId(), type, "bank wrote " + bankRef));
+            }
+            LocalDate settles = BankConventions.settlementDate(bankTxnDate, delayed, random);
             if (delayed) {
                 issues.add(new InjectedIssue("DELAYED", t.paymentId(), type, "settles " + settles));
             }
             long fee = BankConventions.bankFee(t.amount(), type);
             long gst = BankConventions.bankGst(fee);
-            var row = new BankRow(settles, null, BankConventions.bankRef(t.paymentId(), t.txnDate()), t.txnDate(),
-                    type, t.amount(), fee, gst, t.amount() - fee - gst);
+            var row = new BankRow(settles, null, bankRef, bankTxnDate, type, t.amount(), fee, gst, t.amount() - fee - gst);
             rows.add(row);
             if (random.nextDouble() < mess.duplicateRate()) {
                 rows.add(row);

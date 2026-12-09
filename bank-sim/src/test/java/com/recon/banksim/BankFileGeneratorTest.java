@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 class BankFileGeneratorTest {
 
-    static final MessConfig MESS = new MessConfig(0.01, 0.005, 0.02, 500, 42);
+    static final MessConfig MESS = MessConfig.exactOnly(42);
 
     /** 20,000 ledger transactions over two weeks: mostly captures, some refunds and chargebacks. */
     static List<LedgerTxn> ledger() {
@@ -118,5 +118,52 @@ class BankFileGeneratorTest {
     void sameSeedSameFile() {
         assertThat(BankCsv.write(BankFileGenerator.generate(LEDGER, MESS).rows()))
                 .isEqualTo(BankCsv.write(BankFileGenerator.generate(LEDGER, MESS).rows()));
+    }
+
+    @Test
+    void mangledRefsAndShiftedDatesAreInjectedAndRecorded() {
+        var result = BankFileGenerator.generate(LEDGER, MessConfig.realistic(42));
+        Map<String, Long> byKind = result.issues().stream().collect(Collectors.groupingBy(InjectedIssue::kind, Collectors.counting()));
+        assertThat(byKind.get("MANGLED_REF")).isBetween(140L, 260L);    // ~1%
+        assertThat(byKind.get("DATE_SHIFTED")).isBetween(140L, 260L);   // ~1%
+
+        long hdfcRefs = result.rows().stream().filter(r -> r.bankRef().matches("HDFCREF\\d{9}")).count();
+        long duplicatedMangled = result.issues().stream()
+                .filter(i -> i.kind().equals("DUPLICATE"))
+                .filter(d -> result.issues().stream().anyMatch(m -> m.kind().equals("MANGLED_REF")
+                        && m.paymentId().equals(d.paymentId()) && m.type().equals(d.type())))
+                .count();
+        assertThat(hdfcRefs).as("one row per mangled txn, two if also duplicated").isEqualTo(byKind.get("MANGLED_REF") + duplicatedMangled);
+    }
+
+    @Test
+    void aShiftedRowCarriesTheNextDayInItsDateAndItsReference() {
+        var result = BankFileGenerator.generate(LEDGER, MessConfig.realistic(42));
+        Map<String, LocalDate> ourDate = new HashMap<>();
+        LEDGER.forEach(t -> ourDate.put(t.paymentId() + "|" + t.kind().bankType, t.txnDate()));
+        var shifted = result.issues().stream().filter(i -> i.kind().equals("DATE_SHIFTED")).toList();
+        var mangled = result.issues().stream().filter(i -> i.kind().equals("MANGLED_REF"))
+                .map(i -> i.paymentId() + "|" + i.type()).collect(Collectors.toSet());
+        int checked = 0;
+        for (InjectedIssue i : shifted) {
+            String key = i.paymentId() + "|" + i.type();
+            if (mangled.contains(key)) continue;
+            LocalDate next = ourDate.get(key).plusDays(1);
+            String ref = BankConventions.bankRef(i.paymentId(), next);
+            assertThat(result.rows()).anySatisfy(r -> {
+                assertThat(r.bankRef()).isEqualTo(ref);
+                assertThat(r.txnDate()).isEqualTo(next);
+            });
+            checked++;
+        }
+        assertThat(checked).isPositive();
+    }
+
+    @Test
+    void withTheNewKindsSwitchedOffTheFileIsExactlyAsBefore() {
+        var off = new MessConfig(0.01, 0.005, 0.02, 0, 0, 500, 42);
+        assertThat(BankFileGenerator.generate(LEDGER, off).issues())
+                .noneMatch(i -> i.kind().equals("MANGLED_REF") || i.kind().equals("DATE_SHIFTED"));
+        assertThat(off).isEqualTo(MessConfig.exactOnly(42));
     }
 }

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class HdfcLineParserTest {
 
@@ -39,6 +40,17 @@ class HdfcLineParserTest {
         assertThat(l.net()).isEqualTo(5);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"HDFCREF000123456", "ICICI/261208/AB", "HDFC/261208/ab", "HDFC/2612/3F2A"})
+    void aReferenceThatIsNotOursIsKeptWithoutAPaymentId(String bankRef) {
+        var l = HdfcLineParser.parse(1, new RawLine(2,
+                "09-12-2026,HDFCN2612090000001," + bankRef + ",08-12-2026,SALE,1.00,0.00,0.00,1.00"));
+
+        assertThat(l.paymentId()).isNull();             // imported, not rejected: the money is real
+        assertThat(l.bankRef()).isEqualTo(bankRef);     // what the bank wrote, for a human
+        assertThat(l.gross()).isEqualTo(100);
+    }
+
     @ParameterizedTest(name = "{1}")
     @CsvSource(delimiter = '|', value = {
             "''                                                                                             | empty line",
@@ -47,8 +59,7 @@ class HdfcLineParserTest {
             "2026-12-09,HDFCN2612090000001,HDFC/261208/AB,08-12-2026,SALE,1.00,0.00,0.00,1.00               | bad settlement_date",
             "09-12-2026,HDFCN2612090000001,HDFC/261208/AB,8-12-2026,SALE,1.00,0.00,0.00,1.00                | bad txn_date",
             "09-12-2026,12345,HDFC/261208/AB,08-12-2026,SALE,1.00,0.00,0.00,1.00                            | bad utr",
-            "09-12-2026,HDFCN2612090000001,ICICI/261208/AB,08-12-2026,SALE,1.00,0.00,0.00,1.00              | unrecognized bank_ref",
-            "09-12-2026,HDFCN2612090000001,HDFC/261208/ab,08-12-2026,SALE,1.00,0.00,0.00,1.00               | unrecognized bank_ref",
+            "09-12-2026,HDFCN2612090000001,,08-12-2026,SALE,1.00,0.00,0.00,1.00                             | empty bank_ref",
             "09-12-2026,HDFCN2612090000001,HDFC/261208/AB,08-12-2026,PAYOUT,1.00,0.00,0.00,1.00             | unknown type",
             "09-12-2026,HDFCN2612090000001,HDFC/261208/AB,08-12-2026,SALE,12.3x,0.00,0.00,1.00              | bad gross",
             "09-12-2026,HDFCN2612090000001,HDFC/261208/AB,08-12-2026,SALE,1.5,0.00,0.00,1.50                | bad gross",

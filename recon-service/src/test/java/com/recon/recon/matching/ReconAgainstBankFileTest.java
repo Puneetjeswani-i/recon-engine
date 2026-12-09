@@ -62,7 +62,7 @@ class ReconAgainstBankFileTest {
     void cleanFileMatchesEverything() throws Exception {
         LocalDate day = monday(2031, 3);
         List<LedgerTxn> txns = ledgerDay(day, 1_000, new Random(1));
-        var bank = BankFileGenerator.generate(txns, new MessConfig(0, 0, 0, 500, 1));
+        var bank = BankFileGenerator.generate(txns, new MessConfig(0, 0, 0, 0, 0, 500, 1));
         assertThat(bank.issues()).isEmpty();
         importFile("clean.csv", bank.rows());
 
@@ -78,7 +78,7 @@ class ReconAgainstBankFileTest {
     void everyInjectedIssueShowsUpAndDelayedRowsMatchOnceTheirFileArrives() throws Exception {
         LocalDate day = monday(2031, 6);
         List<LedgerTxn> txns = ledgerDay(day, 3_000, new Random(2));
-        var bank = BankFileGenerator.generate(txns, MessConfig.realistic(42));
+        var bank = BankFileGenerator.generate(txns, MessConfig.exactOnly(42));
         List<String> missing = keys(bank.issues(), "MISSING");
         List<String> delayed = keys(bank.issues(), "DELAYED");
         List<String> duplicated = keys(bank.issues(), "DUPLICATE");
@@ -105,6 +105,37 @@ class ReconAgainstBankFileTest {
         assertThat(outcomes(second, "DUPLICATE")).containsExactlyInAnyOrderElementsOf(duplicated);
         assertThat(outcomes(second, "UNMATCHED_BANK")).isEmpty();
         assertThat(outcomes(second, "MATCHED")).hasSize(txns.size() - missing.size());
+    }
+
+    /**
+     * M7 baseline: what Rule 1 alone can't explain. A mangled reference can't be paired at all; a shifted date
+     * pushes the bank's line out of the run's period. Rules 2 and 3 are measured against this.
+     */
+    @Test
+    void baselineExactOnlyCannotPlaceMangledOrShiftedLines() throws Exception {
+        LocalDate day = monday(2031, 9);
+        List<LedgerTxn> txns = ledgerDay(day, 3_000, new Random(3));
+        var bank = BankFileGenerator.generate(txns, MessConfig.realistic(7));
+        List<String> missing = keys(bank.issues(), "MISSING");
+        List<String> mangled = keys(bank.issues(), "MANGLED_REF");
+        List<String> shifted = keys(bank.issues(), "DATE_SHIFTED");
+        List<String> duplicated = keys(bank.issues(), "DUPLICATE");
+        assertThat(mangled).isNotEmpty();
+        assertThat(shifted).isNotEmpty();
+        importFile("hdfc-all.csv", bank.rows());        // every payout file has arrived
+
+        long run = runs.run(day, day);
+
+        List<String> lost = union(mangled, shifted);    // a txn both mangled and shifted is one txn
+        assertThat(outcomes(run, "UNMATCHED_INTERNAL")).containsExactlyInAnyOrderElementsOf(plus(missing, lost));
+        assertThat(outcomes(run, "DUPLICATE")).containsExactlyInAnyOrderElementsOf(minus(duplicated, lost));
+        long mangledLinesInPeriod = bank.rows().stream()
+                .filter(r -> r.bankRef().startsWith("HDFCREF") && r.txnDate().equals(day)).count();
+        assertThat(outcomes(run, "UNMATCHED_BANK")).hasSize((int) mangledLinesInPeriod)
+                .allMatch(k -> k.startsWith("?:"));
+        System.out.printf("M7 baseline, exact only: %d txns, %d matched (%.2f%%), %d missing, %d mangled, %d shifted%n",
+                txns.size(), outcomes(run, "MATCHED").size(), 100.0 * outcomes(run, "MATCHED").size() / txns.size(),
+                missing.size(), mangled.size(), shifted.size());
     }
 
     // ---- helpers ----
@@ -150,7 +181,7 @@ class ReconAgainstBankFileTest {
 
     /** "paymentId:type" per result of that outcome: a list, because the same key can legitimately repeat. */
     List<String> outcomes(long run, String outcome) {
-        return jdbc.sql("SELECT payment_id || ':' || type FROM match_results WHERE run_id = :r AND outcome = :o")
+        return jdbc.sql("SELECT COALESCE(payment_id, '?') || ':' || type FROM match_results WHERE run_id = :r AND outcome = :o")
                 .param("r", run).param("o", outcome).query(String.class).list();
     }
 
@@ -161,6 +192,13 @@ class ReconAgainstBankFileTest {
     static List<String> plus(List<String> a, List<String> b) {
         List<String> all = new ArrayList<>(a);
         all.addAll(b);
+        return all;
+    }
+
+    /** each key once per txn: in a, or in b, or in both */
+    static List<String> union(List<String> a, List<String> b) {
+        List<String> all = new ArrayList<>(a);
+        all.addAll(minus(b, a));
         return all;
     }
 

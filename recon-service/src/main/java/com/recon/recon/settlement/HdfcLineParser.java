@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
  * <pre>settlement_date,utr,bank_ref,txn_date,type,gross,fee,gst,net
  * 09-12-2026,HDFCN2612090000001,HDFC/261208/3F2A9C,08-12-2026,SALE,1234.50,4.93,0.88,1228.69</pre>
  * Throws {@link InvalidLineException} with a human-readable reason for anything it can't trust.
+ * A bank_ref that isn't ours ({@code HDFC/yyMMdd/<id>}) is imported with a null paymentId, not rejected.
  */
 public final class HdfcLineParser {
 
@@ -42,10 +43,13 @@ public final class HdfcLineParser {
             throw new InvalidLineException("bad utr '" + utr + "'");
         }
         String bankRef = f[2].trim();
-        var ref = BANK_REF.matcher(bankRef);
-        if (!ref.matches()) {
-            throw new InvalidLineException("unrecognized bank_ref '" + bankRef + "'");
+        if (bankRef.isEmpty()) {
+            throw new InvalidLineException("empty bank_ref");
         }
+        // A reference we can't decode is NOT a reason to reject: the money is real. payment_id stays null and
+        // the fuzzy rules (M7) try amount + date instead.
+        var ref = BANK_REF.matcher(bankRef);
+        String paymentId = ref.matches() ? normalizePaymentId(ref.group(1)) : null;
         LocalDate txnDate = date(f[3], "txn_date");
         String type = f[4].trim();
         if (!TYPES.contains(type)) {
@@ -65,7 +69,7 @@ public final class HdfcLineParser {
             throw new InvalidLineException("settled " + settlementDate + " before the transaction " + txnDate);
         }
         return new SettlementLine(fileId, line.lineNumber(), text, settlementDate, utr, bankRef,
-                normalizePaymentId(ref.group(1)), txnDate, type, gross, fee, gst, net);
+                paymentId, txnDate, type, gross, fee, gst, net);
     }
 
     /** The bank's {@code 3F2A9C-...} back to our {@code pay_3f2a9c-...}. */

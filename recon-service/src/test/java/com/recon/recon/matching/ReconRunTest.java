@@ -84,7 +84,7 @@ class ReconRunTest {
 
     List<String> results(long runId) {
         return jdbc.sql("""
-                        SELECT outcome || ':' || payment_id || ':' || type || ':' || amount FROM match_results
+                        SELECT outcome || ':' || COALESCE(payment_id, '?') || ':' || type || ':' || amount FROM match_results
                         WHERE run_id = :r ORDER BY outcome, payment_id, type, amount""")
                 .param("r", runId).query(String.class).list();
     }
@@ -178,6 +178,20 @@ class ReconRunTest {
         assertThat(second).isNotEqualTo(first);
         assertThat(results(second)).containsExactly("MATCHED:pay_l:SALE:9000");
         assertThat(results(first)).containsExactly("UNMATCHED_INTERNAL:pay_l:SALE:9000");   // history untouched
+    }
+
+    @Test
+    void aLineWithoutOurReferenceIsAnUnmatchedBankLine() {
+        LocalDate day = freshDay();
+        long f = file("COMPLETED");
+        long line = theirs(f, "pay_o", "SALE", 4_000, day);
+        jdbc.sql("UPDATE settlement_lines SET payment_id = NULL, bank_ref = 'HDFCREF000000042' WHERE id = :id").param("id", line).update();
+        ours("pay_o", "CAPTURE", 4_000, day);
+
+        long run = runs.run(day, day);
+
+        // Rule 1 can't pair them; that's Rule 2's job (M7)
+        assertThat(results(run)).containsExactly("UNMATCHED_BANK:?:SALE:4000", "UNMATCHED_INTERNAL:pay_o:SALE:4000");
     }
 
     @Test
