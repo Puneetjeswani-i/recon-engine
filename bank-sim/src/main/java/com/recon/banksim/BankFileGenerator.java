@@ -1,4 +1,4 @@
-package com.recon.simulator.bank;
+package com.recon.banksim;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;

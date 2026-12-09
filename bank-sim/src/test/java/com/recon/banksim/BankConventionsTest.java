@@ -1,4 +1,4 @@
-package com.recon.simulator.bank;
+package com.recon.banksim;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

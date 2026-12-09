@@ -1,4 +1,4 @@
-package com.recon.simulator.bank;
+package com.recon.banksim;
 
 /**
  * How messy the file should be.

@@ -1,4 +1,4 @@
-package com.recon.simulator.bank;
+package com.recon.banksim;
 
 /**
  * Something the generator did on purpose, written to the truth file so recon (M6) can be checked against it.
