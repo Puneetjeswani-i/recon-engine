@@ -128,6 +128,17 @@ class AmountDateRuleTest {
     }
 
     @Test
+    void anAggregatedPayoutLineIsNotThisRulesBusiness() {
+        var t = ours("pay_9b", "SALE", 500, DAY);
+        var payout = new BankLine(IDS.getAndIncrement(), null, "SALE", 500, DAY, "m_one_sale_today");
+
+        RuleResult r = rule.apply(List.of(t), List.of(payout));
+
+        assertThat(r.matches()).isEmpty();
+        assertThat(r.leftoverBank()).containsExactly(payout);
+    }
+
+    @Test
     void severalUnambiguousPairsAllMatch() {
         var t1 = ours("pay_10", "SALE", 100, DAY);
         var t2 = ours("pay_11", "SALE", 200, DAY);

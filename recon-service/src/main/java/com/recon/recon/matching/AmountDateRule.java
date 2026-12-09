@@ -15,7 +15,8 @@ import java.util.Set;
  *
  * <ul>
  *   <li>Only reference-less lines. A line that HAS our reference but wasn't matched exactly is not this rule's
- *       business: pairing it with some other payment of the same amount would be a confident lie.</li>
+ *       business: pairing it with some other payment of the same amount would be a confident lie. Neither is an
+ *       aggregated payout line (merchantId set): that's many payments, rule 3's job.</li>
  *   <li>Match only when it is unambiguous BOTH ways: the line has exactly one candidate txn, and that txn is a
  *       candidate for exactly one reference-less line. Otherwise leave everything for a human.</li>
  *   <li>Confidence {@link #SAME_DAY} when the dates agree, {@link #NEXT_DAY} when they're a day apart.</li>
@@ -65,7 +66,7 @@ public class AmountDateRule implements MatchRule {
         Map<BankLine, List<InternalTxn>> candidatesOf = new LinkedHashMap<>();
         Map<InternalTxn, Integer> wantedBy = new HashMap<>();
         for (BankLine b : bank) {
-            if (b.paymentId() != null) {          // has OUR reference: not this rule's business
+            if (b.paymentId() != null || b.merchantId() != null) {   // our reference, or a payout line (rule 3)
                 result.leftover(b);
                 continue;
             }

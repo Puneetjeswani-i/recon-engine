@@ -50,6 +50,18 @@ class LedgerEntryHandlerTest {
     }
 
     @Test
+    void theMerchantComesFromTheMerchantPayablePosting() {
+        String pay = "pay_" + UUID.randomUUID();
+        var c = capture(pay, 10_000, Instant.parse("2026-12-08T05:00:00Z"));
+        var r = moneyBack("refund", pay, 3_000);
+        handler.handle(c);
+        handler.handle(r);
+
+        assertThat(jdbc.sql("SELECT merchant_id FROM ledger_txns WHERE payment_id = :p ORDER BY entry_id")
+                .param("p", pay).query(String.class).list()).containsExactly("m", "m");
+    }
+
+    @Test
     void refundAndChargebackAreStoredWithTheirBankAmount() {
         String pay = "pay_" + UUID.randomUUID();
         assertThat(handler.handle(moneyBack("refund", pay, 30_000))).isEqualTo(Outcome.STORED);

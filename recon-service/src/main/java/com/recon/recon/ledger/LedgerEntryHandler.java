@@ -43,8 +43,8 @@ public class LedgerEntryHandler {
             return Outcome.IGNORED;   // e.g. a manual entry between two internal accounts
         }
         int n = jdbc.sql("""
-                        INSERT INTO ledger_txns (entry_id, event_id, payment_id, kind, amount, currency, txn_date)
-                        VALUES (:entry, :event, :payment, :kind, :amount, :currency, :date)
+                        INSERT INTO ledger_txns (entry_id, event_id, payment_id, kind, amount, currency, txn_date, merchant_id)
+                        VALUES (:entry, :event, :payment, :kind, :amount, :currency, :date, :merchant)
                         ON CONFLICT DO NOTHING""")
                 .param("entry", e.entryId())
                 .param("event", e.eventId())
@@ -53,12 +53,15 @@ public class LedgerEntryHandler {
                 .param("amount", txn.get().amount())
                 .param("currency", txn.get().currency())
                 .param("date", e.occurredAt().atZone(IST).toLocalDate())
+                .param("merchant", txn.get().merchantId())
                 .update();
         return n == 1 ? Outcome.STORED : Outcome.DUPLICATE;
     }
 
-    record Txn(String kind, String paymentId, long amount, String currency) {
+    record Txn(String kind, String paymentId, long amount, String currency, String merchantId) {
     }
+
+    static final String MERCHANT_PAYABLE = "merchant_payable:";
 
     /**
      * capture:/refund:/chargeback: entries, reduced to their bank posting. The bank side is DEBIT for a capture
@@ -81,7 +84,17 @@ public class LedgerEntryHandler {
         return e.postings().stream()
                 .filter(p -> p.accountCode().equals(BANK) && p.direction().equals(expectedDirection))
                 .findFirst()
-                .map(p -> new Txn(kind, ref.substring(ref.indexOf(':') + 1), p.amount(), p.currency()));
+                .map(p -> new Txn(kind, ref.substring(ref.indexOf(':') + 1), p.amount(), p.currency(), merchantOf(e)));
+    }
+
+    /** From the merchant_payable:&lt;merchant&gt;:&lt;currency&gt; posting; null if the entry has none. */
+    static String merchantOf(EntryPosted e) {
+        return e.postings().stream()
+                .map(EntryPosted.Line::accountCode)
+                .filter(code -> code.startsWith(MERCHANT_PAYABLE))
+                .map(code -> code.split(":")[1])
+                .findFirst()
+                .orElse(null);
     }
 
     /** For tests and runs: the IST business date of an instant. */

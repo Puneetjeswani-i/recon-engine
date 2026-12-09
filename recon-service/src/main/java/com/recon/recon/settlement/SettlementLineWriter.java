@@ -15,9 +15,9 @@ import org.springframework.stereotype.Component;
 public class SettlementLineWriter implements ItemWriter<SettlementLine> {
 
     private static final String SQL = """
-            INSERT INTO settlement_lines (file_id, line_number, raw, settlement_date, utr, bank_ref, payment_id,
+            INSERT INTO settlement_lines (file_id, line_number, raw, settlement_date, utr, bank_ref, payment_id, merchant_id,
                                           txn_date, type, gross, fee, gst, net)
-            VALUES (:fileId, :lineNumber, :raw, :settlementDate, :utr, :bankRef, :paymentId,
+            VALUES (:fileId, :lineNumber, :raw, :settlementDate, :utr, :bankRef, :paymentId, :merchantId,
                     :txnDate, :type, :gross, :fee, :gst, :net)
             ON CONFLICT (file_id, line_number) DO NOTHING""";
 
@@ -37,6 +37,7 @@ public class SettlementLineWriter implements ItemWriter<SettlementLine> {
                 .addValue("utr", l.utr())
                 .addValue("bankRef", l.bankRef())
                 .addValue("paymentId", l.paymentId())
+                .addValue("merchantId", l.merchantId())
                 .addValue("txnDate", l.txnDate())
                 .addValue("type", l.type())
                 .addValue("gross", l.gross())

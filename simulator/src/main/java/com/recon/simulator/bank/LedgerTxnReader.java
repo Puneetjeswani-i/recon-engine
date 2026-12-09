@@ -23,7 +23,9 @@ public final class LedgerTxnReader {
 
     public static List<LedgerTxn> read(Connection db, LocalDate from, LocalDate to) throws SQLException {
         String sql = """
-                SELECT e.reference, e.created_at, p.amount
+                SELECT e.reference, e.created_at, p.amount,
+                       (SELECT a2.code FROM postings p2 JOIN accounts a2 ON a2.id = p2.account_id
+                        WHERE p2.entry_id = e.id AND a2.code LIKE 'merchant_payable:%' LIMIT 1) AS merchant_account
                 FROM journal_entries e
                 JOIN postings p ON p.entry_id = e.id
                 JOIN accounts a ON a.id = p.account_id
@@ -42,7 +44,9 @@ public final class LedgerTxnReader {
                     int colon = reference.indexOf(':');
                     var kind = LedgerTxn.Kind.valueOf(reference.substring(0, colon).toUpperCase());
                     LocalDate date = rs.getTimestamp(2).toInstant().atZone(IST).toLocalDate();
-                    txns.add(new LedgerTxn(kind, reference.substring(colon + 1), rs.getLong(3), date));
+                    String account = rs.getString(4);                 // merchant_payable:<merchant>:<currency>
+                    String merchant = account == null ? null : account.split(":")[1];
+                    txns.add(new LedgerTxn(kind, reference.substring(colon + 1), rs.getLong(3), date, merchant));
                 }
             }
         }

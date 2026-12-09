@@ -236,6 +236,29 @@ class ReconRunTest {
     }
 
     @Test
+    void onePayoutLinePaysManyTxnsOfOneMerchant() {
+        LocalDate day = freshDay();
+        long f = file("COMPLETED");
+        for (long amount : new long[] {1_000, 2_000, 3_000}) {
+            long id = ours("pay_s" + amount, "CAPTURE", amount, day);
+            jdbc.sql("UPDATE ledger_txns SET merchant_id = 'm_agg' WHERE entry_id = :id").param("id", id).update();
+        }
+        long line = theirs(f, "pay_ignored", "SALE", 6_000, day);
+        jdbc.sql("UPDATE settlement_lines SET payment_id = NULL, merchant_id = 'm_agg', bank_ref = 'HDFC/MID/M_AGG' WHERE id = :id")
+                .param("id", line).update();
+
+        long run = runs.run(day, day);
+
+        assertThat(jdbc.sql("""
+                        SELECT outcome || ':' || rule || ':' || confidence || ':' || settlement_line_id || ':' || amount
+                        FROM match_results WHERE run_id = :r ORDER BY amount""")
+                .param("r", run).query(String.class).list()).containsExactly(
+                "MATCHED:PAYOUT:0.95:" + line + ":1000",
+                "MATCHED:PAYOUT:0.95:" + line + ":2000",
+                "MATCHED:PAYOUT:0.95:" + line + ":3000");
+    }
+
+    @Test
     void periodBackwardsIsRefused() {
         LocalDate day = freshDay();
         assertThatThrownBy(() -> runs.run(day, day.minusDays(1))).isInstanceOf(IllegalArgumentException.class);

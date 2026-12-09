@@ -31,6 +31,14 @@ public final class BankConventions {
     }
 
     /**
+     * The reference on an AGGREGATED line (one line for many payments of one merchant): the merchant id
+     * (the bank calls it MID), upper case. {@code merchantRef("m_premium") → "HDFC/MID/M_PREMIUM"}.
+     */
+    public static String merchantRef(String merchantId) {
+        return "HDFC/MID/" + merchantId.toUpperCase();
+    }
+
+    /**
      * When the bank pays out: T+1, i.e. the next day, but banks don't settle on Saturday or Sunday, so a
      * date that lands on a weekend moves to the following Monday. A DELAYED row settles 1 or 2 more
      * BUSINESS days (Mon–Fri) after that, picked at random.
