@@ -108,11 +108,11 @@ class ReconAgainstBankFileTest {
     }
 
     /**
-     * M7 baseline: what Rule 1 alone can't explain. A mangled reference can't be paired at all; a shifted date
-     * pushes the bank's line out of the run's period. Rules 2 and 3 are measured against this.
+     * M7: realistic mess (mangled references and shifted dates too), measured per rule. Exact + the ±1 day window
+     * handle shifted dates; Rule 2 handles mangled references unless that would be a guess.
      */
     @Test
-    void baselineExactOnlyCannotPlaceMangledOrShiftedLines() throws Exception {
+    void fuzzyMessIsPlacedAndMeasuredPerRule() throws Exception {
         LocalDate day = monday(2031, 9);
         List<LedgerTxn> txns = ledgerDay(day, 3_000, new Random(3));
         var bank = BankFileGenerator.generate(txns, MessConfig.realistic(7));
@@ -126,16 +126,34 @@ class ReconAgainstBankFileTest {
 
         long run = runs.run(day, day);
 
-        List<String> lost = union(mangled, shifted);    // a txn both mangled and shifted is one txn
-        assertThat(outcomes(run, "UNMATCHED_INTERNAL")).containsExactlyInAnyOrderElementsOf(plus(missing, lost));
-        assertThat(outcomes(run, "DUPLICATE")).containsExactlyInAnyOrderElementsOf(minus(duplicated, lost));
-        long mangledLinesInPeriod = bank.rows().stream()
-                .filter(r -> r.bankRef().startsWith("HDFCREF") && r.txnDate().equals(day)).count();
-        assertThat(outcomes(run, "UNMATCHED_BANK")).hasSize((int) mangledLinesInPeriod)
-                .allMatch(k -> k.startsWith("?:"));
-        System.out.printf("M7 baseline, exact only: %d txns, %d matched (%.2f%%), %d missing, %d mangled, %d shifted%n",
-                txns.size(), outcomes(run, "MATCHED").size(), 100.0 * outcomes(run, "MATCHED").size() / txns.size(),
-                missing.size(), mangled.size(), shifted.size());
+        // a mangled row the bank ALSO sent twice: two reference-less lines want one txn → ambiguous, left for a human
+        List<String> ambiguous = mangled.stream().filter(duplicated::contains).toList();
+        assertThat(outcomes(run, "UNMATCHED_INTERNAL")).containsExactlyInAnyOrderElementsOf(plus(missing, ambiguous));
+        assertThat(outcomes(run, "DUPLICATE")).as("a shifted row's copy belongs to the next day's run")
+                .containsExactlyInAnyOrderElementsOf(minus(duplicated, union(mangled, shifted)));
+        // the truth file says which payment each HDFCREF… line really was
+        var truePayment = new java.util.HashMap<String, String>();
+        bank.issues().stream().filter(i -> i.kind().equals("MANGLED_REF"))
+                .forEach(i -> truePayment.put(i.detail().substring("bank wrote ".length()), i.paymentId()));
+        long ambiguousLinesInPeriod = bank.rows().stream()
+                .filter(r -> r.bankRef().startsWith("HDFCREF") && r.txnDate().equals(day))
+                .filter(r -> ambiguous.contains(truePayment.get(r.bankRef()) + ":" + r.type()))
+                .count();
+        assertThat(outcomes(run, "UNMATCHED_BANK")).hasSize((int) ambiguousLinesInPeriod).allMatch(k -> k.startsWith("?:"));
+
+        // every fuzzy match is RIGHT
+        var fuzzy = jdbc.sql("""
+                        SELECT l.bank_ref, r.payment_id FROM match_results r JOIN settlement_lines l ON l.id = r.settlement_line_id
+                        WHERE r.run_id = :r AND r.rule = 'AMOUNT_DATE'""")
+                .param("r", run).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
+        assertThat(fuzzy).hasSize(mangled.size() - ambiguous.size());
+        fuzzy.forEach(f -> assertThat(f[1]).as(f[0]).isEqualTo(truePayment.get(f[0])));
+
+        var perRule = jdbc.sql("SELECT rule, count(*) FROM match_results WHERE run_id = :r AND outcome = 'MATCHED' GROUP BY rule ORDER BY rule")
+                .param("r", run).query((rs, n) -> rs.getString(1) + "=" + rs.getLong(2)).list();
+        System.out.printf("M7 measured: %d txns, matched %s (%.2f%%); truth: %d missing, %d mangled, %d shifted, %d duplicated%n",
+                txns.size(), perRule, 100.0 * outcomes(run, "MATCHED").size() / txns.size(),
+                missing.size(), mangled.size(), shifted.size(), duplicated.size());
     }
 
     // ---- helpers ----
