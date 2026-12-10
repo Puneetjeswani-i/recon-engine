@@ -134,6 +134,11 @@ public class LedgerService {
     }
 
     @Transactional(readOnly = true)
+    public Account accountByCode(String code) {
+        return repository.findAccountByCode(code).orElseThrow(() -> new AccountNotFoundException(code));
+    }
+
+    @Transactional(readOnly = true)
     public AccountBalance balance(long accountId) {
         Account account = repository.findAccount(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
         long[] totals = repository.snapshotTotals(accountId); // one row, not a SUM over every posting

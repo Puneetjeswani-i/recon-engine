@@ -77,9 +77,11 @@ public class BreakService {
                 .list().stream().filter(java.util.Objects::nonNull).toList();
         audit.recordAll(Actor.run(runId), "BREAK_OPENED", ENTITY, opened);
 
+        // An APPROVED adjustment is already on its way to the ledger: leave that break for the poster to resolve.
         var resolved = jdbc.sql("""
                         UPDATE breaks b SET status = 'AUTO_RESOLVED', resolved_by_run = :run, updated_at = now()
                         WHERE b.status IN %s AND b.txn_date BETWEEN :f AND :t AND b.last_seen_run <> :run
+                          AND NOT EXISTS (SELECT 1 FROM adjustments a WHERE a.break_id = b.id AND a.status = 'APPROVED')
                         RETURNING b.id, EXISTS (
                             SELECT 1 FROM match_results m WHERE m.run_id = :run AND m.outcome = 'MATCHED'
                               AND (m.entry_id = b.entry_id OR m.settlement_line_id = b.settlement_line_id))""".formatted(ACTIVE))
@@ -88,6 +90,18 @@ public class BreakService {
                         Map.of("run", runId, "reason", rs.getBoolean(2) ? "matched" : "no longer reported")))
                 .list();
         audit.recordAll(Actor.run(runId), "BREAK_AUTO_RESOLVED", ENTITY, resolved);
+
+        // A proposal for a break that just fixed itself must never be approved: that would correct the money twice.
+        if (!resolved.isEmpty()) {
+            var cancelled = jdbc.sql("""
+                            UPDATE adjustments SET status = 'CANCELLED', decided_at = now(),
+                                   decision_note = 'break auto-resolved by run ' || :run
+                            WHERE status = 'PROPOSED' AND break_id IN (:ids) RETURNING id, break_id""")
+                    .param("run", runId).param("ids", resolved.stream().map(AuditLog.Item::entityId).toList())
+                    .query((rs, n) -> new AuditLog.Item(rs.getLong(1), Map.of("run", runId, "breakId", rs.getLong(2))))
+                    .list();
+            audit.recordAll(Actor.run(runId), "ADJUSTMENT_CANCELLED", "adjustment", cancelled);
+        }
     }
 
     // ---------------------------------------------------------------- the queue
@@ -165,7 +179,8 @@ public class BreakService {
     }
 
     /** Locks the row (FOR UPDATE) so two people changing one break take turns; refuses closed breaks. */
-    Break lockActive(long breakId) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Break lockActive(long breakId) {
         Break b = jdbc.sql(SELECT + " WHERE id = :id FOR UPDATE").param("id", breakId).query(BreakService::map)
                 .optional().orElseThrow(() -> new BreakNotFoundException(breakId));
         if (!List.of("OPEN", "IN_PROGRESS", "PENDING_APPROVAL").contains(b.status())) {
