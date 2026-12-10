@@ -17,6 +17,11 @@ public record Adjustment(long id, long breakId, AdjustmentType type, long amount
      * rule a role can't express, because it's about THIS record.
      */
     public void checkCanBeDecidedBy(long userId) {
-        throw new UnsupportedOperationException("✍️ not written yet");
+        if (!status.equals("PROPOSED")) {
+            throw new AdjustmentConflictException("adjustment " + id + " is " + status);
+        }
+        if (userId == makerId) {
+            throw new SelfApprovalException(id, userId);
+        }
     }
 }
