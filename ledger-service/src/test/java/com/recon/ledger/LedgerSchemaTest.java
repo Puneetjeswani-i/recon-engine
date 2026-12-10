@@ -45,15 +45,18 @@ class LedgerSchemaTest {
     }
 
     @Test
-    void seedsTheFivePaymentFlowAccounts() {
+    void seedsThePaymentFlowAndReconAdjustmentAccounts() {
         var codes = jdbc.sql("SELECT code || ':' || type FROM accounts ORDER BY code").query(String.class).list();
 
         assertThat(codes).containsExactly(
+                "bank_overpayment_payable:LIABILITY",   // V8: recon adjustments
                 "bank_settlement_clearing:ASSET",
                 "customer_payable:LIABILITY",
                 "gst_payable:LIABILITY",
                 "merchant_payable:LIABILITY",
-                "pg_fees:REVENUE");
+                "pg_fees:REVENUE",
+                "recon_suspense:LIABILITY",             // V8
+                "recon_write_off:EXPENSE");             // V8
     }
 
     @Test
