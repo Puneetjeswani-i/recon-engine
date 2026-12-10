@@ -46,6 +46,15 @@ class LedgerApiTest {
     // ── POST /entries ────────────────────────────────────────────────────────
 
     @Test
+    void anAccountCanBeLookedUpByCode() {
+        assertThat(mvc.get().uri("/accounts?code=recon_write_off")).hasStatusOk()
+                .bodyJson().extractingPath("$.type").isEqualTo("EXPENSE");
+        assertThat(mvc.get().uri("/accounts?code=bank_overpayment_payable")).hasStatusOk()
+                .bodyJson().extractingPath("$.type").isEqualTo("LIABILITY");
+        assertThat(mvc.get().uri("/accounts?code=no_such_account")).hasStatus(org.springframework.http.HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void postsABalancedEntryAndReturns201WithItsId() {
         assertThat(postEntry(entry(100_000, 100_000)))
                 .hasStatus(HttpStatus.CREATED)

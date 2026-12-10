@@ -37,6 +37,16 @@ public class AccountController {
     public record PostingsPage(List<AccountPosting> postings, Long nextBefore) {
     }
 
+    public record AccountResponse(long id, String code, String name, AccountType type, String currency) {
+    }
+
+    /** {@code GET /accounts?code=recon_write_off}: other services know accounts by code, postings need the id. */
+    @GetMapping(value = "/accounts", params = "code")
+    public AccountResponse byCode(@RequestParam String code) {
+        var a = ledger.accountByCode(code);
+        return new AccountResponse(a.id(), a.code(), a.name(), a.type(), a.currency());
+    }
+
     @GetMapping("/accounts/{accountId}/balance")
     public BalanceResponse balance(@PathVariable long accountId) {
         return BalanceResponse.from(ledger.balance(accountId));

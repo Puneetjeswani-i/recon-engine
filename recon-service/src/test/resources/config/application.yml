@@ -5,3 +5,5 @@ recon:
     enabled: false
   security:
     jwt-secret: test-secret-test-secret-test-secret-0123456789
+  adjustments:
+    retry-enabled: false

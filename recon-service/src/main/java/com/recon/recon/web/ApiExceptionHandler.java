@@ -34,6 +34,21 @@ public class ApiExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
     }
 
+    @ExceptionHandler(com.recon.recon.adjustments.SelfApprovalException.class)
+    ProblemDetail selfApproval(RuntimeException e) {
+        return problem(HttpStatus.FORBIDDEN, "Four-eyes rule", e.getMessage());
+    }
+
+    @ExceptionHandler(com.recon.recon.adjustments.AdjustmentConflictException.class)
+    ProblemDetail adjustmentConflict(RuntimeException e) {
+        return problem(HttpStatus.CONFLICT, "Not possible in this state", e.getMessage());
+    }
+
+    @ExceptionHandler(com.recon.recon.adjustments.AdjustmentNotFoundException.class)
+    ProblemDetail adjustmentNotFound(RuntimeException e) {
+        return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
+    }
+
     @ExceptionHandler(com.recon.recon.breaks.BreakNotFoundException.class)
     ProblemDetail breakNotFound(RuntimeException e) {
         return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());

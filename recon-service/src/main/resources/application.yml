@@ -30,6 +30,10 @@ spring:
 recon:
   kafka:
     enabled: true                         # tests that don't need Kafka switch it off (src/test/resources/config)
+  ledger:
+    base-url: ${LEDGER_URL:http://localhost:8081}   # approved adjustments are posted here
+  adjustments:
+    retry-interval: PT30S                  # how often APPROVED-but-not-posted adjustments are retried
   security:
     jwt-secret: ${RECON_JWT_SECRET:}       # required, at least 32 bytes; never commit a real one
     token-ttl: 1h
