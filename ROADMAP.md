@@ -190,6 +190,23 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
   - ✍️ Rule: a user can never approve their own adjustment (enforced in the domain, not just the UI).
   - Append-only audit log of every action.
 - **Done when:** security tests prove each role can only do what it should.
+- **Done:**
+  - [x] users, `POST /auth/login`, HS256 JWTs (1h) with roles; same 401 for wrong password / unknown / disabled user;
+        ADMIN manages users and runs the system but can never move money
+  - [x] breaks as work items, one active per unmatched item; a run opens, refreshes and auto-resolves the breaks of
+        its period; list / filter / assign / comment API
+  - [x] audit log append-only: a DB trigger rejects UPDATE, DELETE and TRUNCATE; audit writes join the caller's
+        transaction (`MANDATORY`), so an action and its audit row commit together or not at all
+  - [x] adjustments: maker proposes (WRITE_OFF / SUSPENSE / REFUND_TO_BANK, fixed by break kind), a different
+        checker approves or rejects; posted after commit over HTTP with `Idempotency-Key: adjustment-<id>`,
+        retried by a scheduler until the ledger takes it
+  - [x] ✍️ four-eyes rule in `Adjustment.checkCanBeDecidedBy` (state first, then person), backed by a DB CHECK
+        `checker_id <> maker_id`
+  - [x] ✍️ `RoleMatrixTest`: the policy as one table, every endpoint × maker / checker / admin / no token (76
+        cases), plus a test that fails if a controller has an endpoint the table doesn't list
+  - [ ] known gap: a POSTED write-off whose item later matches (the bank paid after all) needs a reversal
+        adjustment; today the break stays resolved and the ledger keeps the write-off
+  - [x] learning-log entry written
 
 ---
 
