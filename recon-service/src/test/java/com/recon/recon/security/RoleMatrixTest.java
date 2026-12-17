@@ -59,22 +59,22 @@ class RoleMatrixTest {
             allow(GET, "/settlement-files/{id}", OPS_MAKER, OPS_CHECKER, ADMIN),
             allow(GET, "/settlement-files/{id}/rejects", OPS_MAKER, OPS_CHECKER, ADMIN),
 
-            allow(POST, "/recon-runs" /* ✍️ 1 */),
+            allow(POST, "/recon-runs", OPS_MAKER, ADMIN),
             allow(GET, "/recon-runs/{id}/summary", OPS_MAKER, OPS_CHECKER, ADMIN),
             allow(GET, "/recon-runs/{id}/results", OPS_MAKER, OPS_CHECKER, ADMIN),
 
             allow(GET, "/breaks", OPS_MAKER, OPS_CHECKER, ADMIN),
             allow(GET, "/breaks/{id}", OPS_MAKER, OPS_CHECKER, ADMIN),
-            allow(POST, "/breaks/{id}/assign" /* ✍️ 2 */),
+            allow(POST, "/breaks/{id}/assign", OPS_MAKER, OPS_CHECKER),
             allow(POST, "/breaks/{id}/comments", OPS_MAKER, OPS_CHECKER),
 
-            allow(POST, "/breaks/{breakId}/adjustments" /* ✍️ 3 */),
-            allow(POST, "/adjustments/{id}/approve" /* ✍️ 4 */),
-            allow(POST, "/adjustments/{id}/reject" /* ✍️ 5 */),
+            allow(POST, "/breaks/{breakId}/adjustments", OPS_MAKER),
+            allow(POST, "/adjustments/{id}/approve", OPS_CHECKER),
+            allow(POST, "/adjustments/{id}/reject", OPS_CHECKER),
             allow(GET, "/adjustments", OPS_MAKER, OPS_CHECKER, ADMIN),
             allow(GET, "/adjustments/{id}", OPS_MAKER, OPS_CHECKER, ADMIN),
 
-            allow(POST, "/users" /* ✍️ 6 */),
+            allow(POST, "/users", ADMIN),
             allow(GET, "/users", ADMIN),
             allow(POST, "/users/{id}/disable", ADMIN));
 

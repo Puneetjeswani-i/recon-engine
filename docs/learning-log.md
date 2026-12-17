@@ -127,3 +127,24 @@
 - **Gotcha:** one-to-many broke the "every bank line out exactly once" check; rules now declare `oneToMany()`.
 - **Decisions:** import undecodable references with a null payment id (option a); ±1 day window with ownership
   (a); strict Rule 2 with confidence 0.9 / 0.7 (a); merchant from the postings, rebuilt by replay (a).
+
+## M8 — Breaks, adjustments & maker-checker
+- **Built:** users and JWT roles, breaks as a work queue, an append-only audit log, adjustments with
+  maker-checker that post to the ledger, the four-eyes rule ✍️ me and the role-matrix policy table ✍️ me.
+- **Learned:** segregation of duties. Maker proposes, checker approves, admin runs the system but can't move
+  money. No single person can both create and approve a money movement.
+- **Learned:** enforce a rule where it can't be skipped. Four-eyes lives in the domain (any caller) AND as a DB
+  CHECK (even raw SQL). The audit log is append-only by trigger, because the insider who could hide fraud is
+  exactly the one with database access.
+- **Learned:** check state before person. Approving an already-approved adjustment says 409 "is APPROVED", not a
+  misleading 403 "four-eyes".
+- **Learned:** never call another service inside a DB transaction. Commit the approval, then post with an
+  Idempotency-Key; if the ledger is down, a scheduler retries, and the key means a retry can't post twice.
+- **Learned:** a security policy is a table. Testing every endpoint × every role finds both holes (should be
+  refused) and over-tightening (should get in); a coverage check stops a new endpoint shipping undeclared.
+- **Gotcha:** login's wrong-password 401 looks like security's 401. Security's carries `WWW-Authenticate: Bearer`.
+- **Gotcha:** an earlier test counted exactly 5 ledger accounts and broke when recon's accounts were added.
+- **Open:** a posted write-off followed by a late bank payment needs a reversal flow.
+- **Decisions:** a break per unmatched item (a); recon issues its own JWTs (a); post via the ledger's HTTP API
+  with an Idempotency-Key (a); audit append-only by DB trigger (A); fixed adjustment type per break kind (a);
+  role matrix as a table plus a coverage check (c).
