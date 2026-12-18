@@ -37,6 +37,19 @@ public final class BankFileGenerator {
                 issues.add(new InjectedIssue("MISSING", t.paymentId(), type, "not in the file"));
                 continue;
             }
+            // M10 kinds: like the M7 ones, they draw only when switched on, so older files stay the same
+            if (mess.refundPendingRate() > 0 && t.kind() == LedgerTxn.Kind.REFUND
+                    && random.nextDouble() < mess.refundPendingRate()) {
+                issues.add(new InjectedIssue("REFUND_PENDING", t.paymentId(), type, "bank hasn't processed the refund yet"));
+                continue;
+            }
+            if (mess.lateCutoffRate() > 0 && random.nextDouble() < mess.lateCutoffRate()) {
+                var postedAt = java.time.LocalTime.of(23, 1 + random.nextInt(59));
+                issues.add(new InjectedIssue("LATE_CUTOFF", t.paymentId(), type,
+                        "posted " + postedAt + ", after the bank's 23:00 cut-off: in tomorrow's file"));
+                continue;
+            }
+            boolean feeAsNet = mess.feeAsNetRate() > 0 && random.nextDouble() < mess.feeAsNetRate();
             boolean delayed = random.nextDouble() < mess.delayedRate();
             // the new kinds draw only when switched on, so older configs + seeds still give the same file
             LocalDate bankTxnDate = t.txnDate();
@@ -56,6 +69,13 @@ public final class BankFileGenerator {
             long fee = BankConventions.bankFee(t.amount(), type);
             long gst = BankConventions.bankGst(fee);
             var row = new BankRow(settles, null, bankRef, bankTxnDate, type, t.amount(), fee, gst, t.amount() - fee - gst);
+            if (feeAsNet) {
+                long net = t.amount() - fee - gst;
+                row = new BankRow(settles, null, bankRef, bankTxnDate, type, net, 0, 0, net);
+                issues.add(new InjectedIssue("FEE_AS_NET", t.paymentId(), type,
+                        "gross reported as " + BankConventions.rupees(net) + ": fee " + BankConventions.rupees(fee)
+                                + " + GST " + BankConventions.rupees(gst) + " already taken off"));
+            }
             rows.add(row);
             if (random.nextDouble() < mess.duplicateRate()) {
                 rows.add(row);

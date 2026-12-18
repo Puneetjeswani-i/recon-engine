@@ -197,4 +197,59 @@ class BankFileGeneratorTest {
                 .noneMatch(i -> i.kind().equals("MANGLED_REF") || i.kind().equals("DATE_SHIFTED"));
         assertThat(off).isEqualTo(MessConfig.exactOnly(42));
     }
+
+    // ---- M10: breaks with a known cause, for the classifier's eval
+
+    @Test
+    void theClassifierMessInjectsEveryCauseAndRecordsIt() {
+        var result = BankFileGenerator.generate(LEDGER, MessConfig.forClassifier(42));
+        Map<String, Long> byKind = result.issues().stream()
+                .collect(Collectors.groupingBy(InjectedIssue::kind, Collectors.counting()));
+
+        assertThat(byKind).containsOnlyKeys("MISSING", "DUPLICATE", "FEE_AS_NET", "REFUND_PENDING", "LATE_CUTOFF");
+        byKind.values().forEach(n -> assertThat(n).isGreaterThan(30));
+    }
+
+    @Test
+    void aPendingRefundIsAlwaysARefundAndIsLeftOut() {
+        var result = BankFileGenerator.generate(LEDGER, MessConfig.forClassifier(42));
+        Map<String, LedgerTxn> byPayment = LEDGER.stream().collect(Collectors.toMap(LedgerTxn::paymentId, t -> t));
+        var inFile = result.rows().stream().map(BankRow::bankRef).collect(Collectors.toSet());
+
+        result.issues().stream().filter(i -> i.kind().equals("REFUND_PENDING")).forEach(i -> {
+            LedgerTxn t = byPayment.get(i.paymentId());
+            assertThat(t.kind()).isEqualTo(LedgerTxn.Kind.REFUND);
+            assertThat(inFile).doesNotContain(BankConventions.bankRef(t.paymentId(), t.txnDate()));
+        });
+    }
+
+    @Test
+    void aFeeAsNetLineReportsTheNetAsIfItWereTheGross() {
+        var result = BankFileGenerator.generate(LEDGER, MessConfig.forClassifier(42));
+        Map<String, LedgerTxn> byPayment = LEDGER.stream().collect(Collectors.toMap(LedgerTxn::paymentId, t -> t));
+        Map<String, BankRow> rowByRef = result.rows().stream()
+                .collect(Collectors.toMap(r -> r.bankRef() + "|" + r.type(), r -> r, (a, b) -> a));
+
+        result.issues().stream().filter(i -> i.kind().equals("FEE_AS_NET")).forEach(i -> {
+            LedgerTxn t = byPayment.get(i.paymentId());
+            BankRow row = rowByRef.get(BankConventions.bankRef(t.paymentId(), t.txnDate()) + "|" + i.type());
+            long fee = BankConventions.bankFee(t.amount(), i.type());
+            long expectedNet = t.amount() - fee - BankConventions.bankGst(fee);
+            assertThat(row.gross()).isEqualTo(expectedNet);
+            assertThat(row.fee()).isZero();
+            assertThat(row.net()).isEqualTo(expectedNet);
+        });
+    }
+
+    @Test
+    void everyBreakMakingIssueHasATrueCategoryAndTheOthersHaveNone() {
+        assertThat(new InjectedIssue("FEE_AS_NET", "p", "SALE", "").category()).contains(InjectedIssue.Category.MDR_DEDUCTION);
+        assertThat(new InjectedIssue("REFUND_PENDING", "p", "REFUND", "").category()).contains(InjectedIssue.Category.REFUND_PENDING);
+        assertThat(new InjectedIssue("DUPLICATE", "p", "SALE", "").category()).contains(InjectedIssue.Category.DUPLICATE);
+        assertThat(new InjectedIssue("LATE_CUTOFF", "p", "SALE", "").category()).contains(InjectedIssue.Category.TIMING);
+        assertThat(new InjectedIssue("MISSING", "p", "SALE", "").category()).contains(InjectedIssue.Category.UNKNOWN);
+        for (String matchedAnyway : List.of("DELAYED", "MANGLED_REF", "DATE_SHIFTED", "AGGREGATED")) {
+            assertThat(new InjectedIssue(matchedAnyway, "p", "SALE", "").category()).isEmpty();
+        }
+    }
 }

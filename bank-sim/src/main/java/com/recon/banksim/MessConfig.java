@@ -14,13 +14,26 @@ import java.util.Set;
  *                            For them only "missing" applies per payment; a delay hits the whole line.
  * @param batchSize           at most this many rows per payout (UTR)
  * @param seed                same seed → same file
+ * @param feeAsNetRate        share the bank reports with its fee already taken off, as if that were the full
+ *                            amount: gross = net, fee 0 (M10: an MDR deduction)
+ * @param refundPendingRate   share of REFUNDS the bank hasn't processed yet, so they're not in this file
+ * @param lateCutoffRate      share posted after the bank's 23:00 cut-off that the bank puts in TOMORROW's file,
+ *                            not this one
  */
 public record MessConfig(double missingRate, double duplicateRate, double delayedRate,
                          double mangledRefRate, double dateShiftRate, Set<String> aggregatedMerchants,
-                         int batchSize, long seed) {
+                         int batchSize, long seed, double feeAsNetRate, double refundPendingRate,
+                         double lateCutoffRate) {
 
     public MessConfig {
         aggregatedMerchants = Set.copyOf(aggregatedMerchants);
+    }
+
+    /** Without the M10 kinds. */
+    public MessConfig(double missingRate, double duplicateRate, double delayedRate, double mangledRefRate,
+                      double dateShiftRate, Set<String> aggregatedMerchants, int batchSize, long seed) {
+        this(missingRate, duplicateRate, delayedRate, mangledRefRate, dateShiftRate, aggregatedMerchants, batchSize,
+                seed, 0, 0, 0);
     }
 
     /** Without aggregated merchants. */
@@ -42,6 +55,15 @@ public record MessConfig(double missingRate, double duplicateRate, double delaye
     /** The same mess, and these merchants get one line per payout. */
     public MessConfig aggregating(String... merchants) {
         return new MessConfig(missingRate, duplicateRate, delayedRate, mangledRefRate, dateShiftRate,
-                Set.of(merchants), batchSize, seed);
+                Set.of(merchants), batchSize, seed, feeAsNetRate, refundPendingRate, lateCutoffRate);
+    }
+
+    /**
+     * M10: every kind of break a classifier should tell apart, at rates high enough for an eval set of a few
+     * hundred breaks from a few thousand transactions. Nothing that recon matches anyway (no mangled refs, shifts
+     * or delays), so every injected issue becomes a break.
+     */
+    public static MessConfig forClassifier(long seed) {
+        return new MessConfig(0.02, 0.02, 0, 0, 0, Set.of(), 500, seed, 0.02, 0.25, 0.02);
     }
 }
