@@ -2,6 +2,7 @@
 
 export type Session = {
   token: string
+  userId: number
   username: string
   roles: string[]
 }
@@ -34,10 +35,10 @@ export async function login(username: string, password: string): Promise<Session
  * Reads the username and roles out of the token, only to SHOW them (which buttons to display).
  * The browser can't check the signature and doesn't need to: the server checks it on every call.
  */
-function readClaims(token: string): { username: string; roles: string[] } {
+function readClaims(token: string): { userId: number; username: string; roles: string[] } {
   const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
   const claims = JSON.parse(atob(payload))
-  return { username: claims.username, roles: claims.roles ?? [] }
+  return { userId: Number(claims.sub), username: claims.username, roles: claims.roles ?? [] }
 }
 
 /**
@@ -88,4 +89,38 @@ export function getRunSummary(session: Session, id: string): Promise<RunSummary>
 /** Paise to rupees for display: 123456 → "₹1,234.56". Money stays a whole number of paise until here. */
 export function rupees(paise: number): string {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100)
+}
+
+// --- breaks: the same shape as BreakService.Break
+
+export type Break = {
+  id: number
+  kind: string
+  entryId: number | null
+  settlementLineId: number | null
+  paymentId: string | null
+  type: string
+  amount: number
+  txnDate: string
+  status: string
+  assigneeId: number | null
+  openedByRun: number
+  lastSeenRun: number
+  resolvedByRun: number | null
+  openedAt: string
+  updatedAt: string
+}
+
+export const BREAK_KINDS: Record<string, string> = {
+  UNMATCHED_INTERNAL: 'Ours only',
+  UNMATCHED_BANK: 'Bank only',
+  DUPLICATE: 'Duplicate',
+}
+
+export const BREAK_STATUSES = ['OPEN', 'IN_PROGRESS', 'PENDING_APPROVAL', 'RESOLVED', 'AUTO_RESOLVED']
+
+/** GET /breaks with the filters as they are in the page's URL (status, kind, assignee). */
+export function listBreaks(session: Session, filters: URLSearchParams): Promise<Break[]> {
+  const query = filters.toString()
+  return apiFetch(session, '/breaks' + (query ? '?' + query : ''))
 }
