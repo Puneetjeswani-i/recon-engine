@@ -216,6 +216,21 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 - **Build:** recon run summary (match rate per rule), break queue with filters, break detail
   (internal vs bank side-by-side), adjustment approval screen. Login with roles.
 - **Done when:** you can run a full recon and resolve a break end-to-end from the browser.
+- **Done:**
+  - [x] `ops-dashboard`: Vite + React + TypeScript; dev server proxies `/api` to recon, so one origin and no CORS
+  - [x] ✍️ login; the token lives in memory only (a refresh logs you out, but no script can read it from storage)
+  - [x] React Router: every screen has a URL (`/runs/5`, `/breaks/952`); TanStack Query for loading, errors, caching
+  - [x] ✍️ run screen: start a run, summary with match rate per rule and outcomes in ₹
+  - [x] ✍️ break queue with filters in the URL (`/breaks?kind=UNMATCHED_INTERNAL&assignee=me`): shareable, back button works
+  - [x] ✍️ break detail: our side vs the bank's, assign, comment, audit history, maker proposes the fixed adjustment;
+        backend gained `GET /adjustments?breakId=` (tested)
+  - [x] ✍️ approvals: checkers approve or reject (a note is required to reject); your own proposal shows why you
+        can't decide it, and the server's 403 still guards it
+  - [x] end-to-end in a real browser: alice runs recon (99.27%) → proposes a write-off → bob approves → break
+        RESOLVED and the ledger holds DEBIT recon_write_off / CREDIT bank_settlement_clearing ₹707.11
+  - [ ] not yet: the dashboard has no automated tests or CI build (the end-to-end checks were Playwright scripts
+        run by hand)
+  - [x] learning-log entry written
 
 ### M10. AI break classifier (Spring AI + Ollama)
 - **Learn:** Spring AI, structured output, prompt design, building a small eval set.

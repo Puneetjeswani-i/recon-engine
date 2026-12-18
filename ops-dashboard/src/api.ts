@@ -191,3 +191,12 @@ export function proposeAdjustment(session: Session, breakId: string, reason: str
 export function when(instant: string): string {
   return new Date(instant).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 }
+
+export function listAdjustments(session: Session, status: string): Promise<Adjustment[]> {
+  return apiFetch(session, `/adjustments?status=${status}`)
+}
+
+/** Approve (note optional) or reject (note required). The server enforces four-eyes: never your own. */
+export function decideAdjustment(session: Session, id: number, action: 'approve' | 'reject', note: string): Promise<Adjustment> {
+  return apiFetch(session, `/adjustments/${id}/${action}`, { method: 'POST', body: JSON.stringify({ note }) })
+}

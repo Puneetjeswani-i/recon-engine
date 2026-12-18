@@ -148,3 +148,21 @@
 - **Decisions:** a break per unmatched item (a); recon issues its own JWTs (a); post via the ledger's HTTP API
   with an Idempotency-Key (a); audit append-only by DB trigger (A); fixed adjustment type per break kind (a);
   role matrix as a table plus a coverage check (c).
+
+## M9 — Ops dashboard (React + TypeScript)
+- **Built:** a browser app for ops: login, recon runs, the break queue, break detail and approvals. All of it calls
+  the APIs from M6–M8; the only backend change was a `breakId` filter on `GET /adjustments`.
+- **Learned:** a frontend is just another HTTP client, like curl or MockMvc. No business rule moves into it.
+- **Learned:** the UI is not a security boundary. Hiding the Approve button from carol is convenience; the server's
+  403 from my four-eyes rule is the protection. A UI shouldn't offer a button that can only fail.
+- **Learned:** React basics in Spring terms: a component is a function returning the screen, `useState` is a field
+  with a setter that redraws, `useParams` is `@PathVariable`, `useSearchParams` is `@RequestParam`, routes are
+  `@GetMapping`, `useQuery` reads (GET) with a cache, `useMutation` writes (POST).
+- **Learned:** after a write, evict the cache (`invalidateQueries`, like `@CacheEvict`) or the screen keeps showing
+  the old data even though the server saved the change.
+- **Learned:** keeping the token in memory trades a re-login on refresh for safety from script theft. Clear the
+  cache on log-out so the next user can't see the last one's data.
+- **Gotcha:** JavaScript is case-sensitive and typos like `useserchparams` or `setParms` just don't exist; the
+  TypeScript build (`npm run build`) catches them like `mvn compile` would.
+- **Gotcha:** use `===` in JavaScript. `1 == "1"` is true because `==` converts types.
+- **Decisions:** Vite (a), TanStack Query (a), token in memory (a), React Router (a), filters in the URL (a).
