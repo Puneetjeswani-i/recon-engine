@@ -10,7 +10,7 @@ import { useSession } from './session'
 export default function BreaksPage() {
   const session = useSession()
   // The URL's ?a=b&c=d part, read and written like a Map<String, String>. Like @RequestParam.
-  const [params, setParams] = ____1____()
+  const [params, setParams] = useSearchParams()
 
   const breaks = useQuery({
     queryKey: ['breaks', params.toString()],      // each filter combination is cached separately
@@ -21,11 +21,11 @@ export default function BreaksPage() {
   function setFilter(name: string, value: string) {
     const next = new URLSearchParams(params)      // a copy: never change the current one in place
     if (value === '') {
-      next.____3____(name)
+      next.delete(name)
     } else {
-      next.____4____(name, value)
+      next.set(name, value)
     }
-    ____5____(next)
+    setParams(next)
   }
 
   return (
@@ -35,7 +35,7 @@ export default function BreaksPage() {
       <div className="card row">
         <label>
           Status
-          <select value={params.____2____('status') ?? ''} onChange={(e) => setFilter('status', e.target.value)}>
+          <select value={params.get('status') ?? ''} onChange={(e) => setFilter('status', e.target.value)}>
             <option value="">Any</option>
             {BREAK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
