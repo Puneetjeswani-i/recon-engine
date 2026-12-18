@@ -64,8 +64,9 @@ public class AdjustmentController {
     }
 
     @GetMapping("/adjustments")
-    List<Adjustment> list(@RequestParam(required = false) String status, @RequestParam(defaultValue = "100") int limit) {
-        return adjustments.list(status, limit);
+    List<Adjustment> list(@RequestParam(required = false) String status, @RequestParam(required = false) Long breakId,
+                          @RequestParam(defaultValue = "100") int limit) {
+        return adjustments.list(status, breakId, limit);
     }
 
     @GetMapping("/adjustments/{id}")

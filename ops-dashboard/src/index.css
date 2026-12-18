@@ -70,3 +70,21 @@ select { padding: 8px; border: 1px solid #c4cad1; border-radius: 6px; font-size:
 .status-PENDING_APPROVAL { background: #fbefff; color: #6e40c9; }
 .status-RESOLVED, .status-AUTO_RESOLVED { background: #dafbe1; color: #116329; }
 .card > p.muted:first-child { margin-top: 0; }
+
+a { color: #2457c5; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.side-missing { background: #fff8f2; border-style: dashed; border-color: #e5b07a; }
+dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
+dt { color: #57606a; }
+dd { margin: 0; overflow-wrap: anywhere; }
+textarea { padding: 8px; border: 1px solid #c4cad1; border-radius: 6px; font: inherit; font-size: 14px; }
+.grow { flex: 1; }
+button.small { padding: 5px 10px; margin-left: 12px; font-size: 13px; }
+button.secondary { background: #eaeef2; color: #1f2328; }
+.comment p { margin: 4px 0 0; }
+.nowrap { white-space: nowrap; }
+.status-PROPOSED { background: #fbefff; color: #6e40c9; }
+.status-APPROVED { background: #ddf4ff; color: #0550ae; }
+.status-POSTED { background: #dafbe1; color: #116329; }
+.status-REJECTED, .status-CANCELLED { background: #ffebe9; color: #a40e26; }
+.stack > p, .stack > h3 { margin: 0; }

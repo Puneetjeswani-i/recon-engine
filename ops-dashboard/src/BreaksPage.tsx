@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { BREAK_KINDS, BREAK_STATUSES, listBreaks, rupees } from './api'
 import { useSession } from './session'
 
@@ -75,7 +75,7 @@ export default function BreaksPage() {
               <tbody>
                 {breaks.data.map((b) => (
                   <tr key={b.id}>
-                    <td>{b.id}</td>
+                    <td><Link to={`/breaks/${b.id}`}>{b.id}</Link></td>
                     <td>{BREAK_KINDS[b.kind] ?? b.kind}</td>
                     <td className="mono">{b.paymentId ?? '—'}</td>
                     <td>{b.type}</td>

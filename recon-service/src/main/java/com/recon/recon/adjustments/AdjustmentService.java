@@ -115,9 +115,14 @@ public class AdjustmentService {
                 .orElseThrow(() -> new AdjustmentNotFoundException(id));
     }
 
-    public List<Adjustment> list(String status, int limit) {
-        return jdbc.sql(SELECT + "\nWHERE (CAST(:s AS text) IS NULL OR status = CAST(:s AS text)) ORDER BY id LIMIT :l")
-                .param("s", status).param("l", Math.clamp(limit, 1, 500)).query(AdjustmentService::map).list();
+    public List<Adjustment> list(String status, Long breakId, int limit) {
+        return jdbc.sql(SELECT + """
+
+                        WHERE (CAST(:s AS text) IS NULL OR status = CAST(:s AS text))
+                          AND (CAST(:b AS bigint) IS NULL OR break_id = CAST(:b AS bigint))
+                        ORDER BY id LIMIT :l""")
+                .param("s", status).param("b", breakId).param("l", Math.clamp(limit, 1, 500))
+                .query(AdjustmentService::map).list();
     }
 
     /** Approved but not (yet) confirmed by the ledger: the poster retries these. */
