@@ -13,22 +13,22 @@ const OUTCOME_LABELS: Record<string, string> = {
 /** One run's result: the match rate, which rule matched what, and what's left for a human. */
 export default function RunSummaryPage() {
   const session = useSession()
-  const { id } = ____1____()          // the :id from the URL /runs/:id, like @PathVariable
+  const { id } = useParams()          // the :id from the URL /runs/:id, like @PathVariable
 
   // useQuery: for calls that READ. It fetches, caches under the key, and tracks loading / error.
-  const summary = ____2____({
-    queryKey: ['run', ____3____],
+  const summary = useQuery({
+    queryKey: ['run', id],
     queryFn: () => getRunSummary(session, id!),
   })
 
-  if (summary.____4____) {
+  if (summary.isPending) {
     return <p>Loading run {id}…</p>
   }
   if (summary.isError) {
     return <p className="error">Couldn't load run {id}: {summary.error.message}</p>
   }
 
-  const run = summary.____5____
+  const run = summary.data
   return (
     <div className="stack">
       <h2>
