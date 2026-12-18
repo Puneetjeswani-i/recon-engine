@@ -36,7 +36,7 @@ function Proposal({ adjustment: a }: { adjustment: Adjustment }) {
     mutationFn: (action: 'approve' | 'reject') => decideAdjustment(session, a.id, action, note),
     onSuccess: () => {
       // The adjustment, its break and the break lists all changed: evict them all.
-      queryClient.invalidateQueries({ queryKey: [____4____] })
+      queryClient.invalidateQueries({ queryKey: ['adjustments'] })
       queryClient.invalidateQueries({ queryKey: ['break'] })
       queryClient.invalidateQueries({ queryKey: ['breaks'] })
     },
@@ -44,7 +44,7 @@ function Proposal({ adjustment: a }: { adjustment: Adjustment }) {
 
   const isChecker = hasRole(session, 'OPS_CHECKER')
   // Your own proposal: the buttons would only earn a 403 from the server, so say why instead.
-  const isMine = a.makerId ____1____ session.userId
+  const isMine = a.makerId === session.userId
 
   return (
     <section className="card stack">
@@ -58,11 +58,11 @@ function Proposal({ adjustment: a }: { adjustment: Adjustment }) {
       <p className="muted">Proposed by {isMine ? 'you' : `user ${a.makerId}`} · {when(a.createdAt)}</p>
 
       {isChecker && isMine && <p className="warning">You proposed this, so someone else must approve or reject it.</p>}
-      {isChecker && ____2____ && (
+      {isChecker && !isMine && (
         <div className="row">
           <input className="grow" placeholder="Note (required to reject)" value={note}
                  onChange={(e) => setNote(e.target.value)} />
-          <button disabled={decide.isPending} onClick={() => decide.mutate(____3____)}>Approve</button>
+          <button disabled={decide.isPending} onClick={() => decide.mutate('approve')}>Approve</button>
           <button className="danger" disabled={decide.isPending || note.trim() === ''}
                   onClick={() => decide.mutate('reject')}>Reject</button>
         </div>
