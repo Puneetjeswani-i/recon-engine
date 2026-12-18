@@ -124,3 +124,70 @@ export function listBreaks(session: Session, filters: URLSearchParams): Promise<
   const query = filters.toString()
   return apiFetch(session, '/breaks' + (query ? '?' + query : ''))
 }
+
+export type Comment = { id: number; authorId: number; author: string; body: string; createdAt: string }
+
+export type AuditEntry = {
+  id: number
+  at: string
+  actorId: number | null
+  actor: string
+  action: string
+  entity: string
+  entityId: number
+  details: string | null
+}
+
+export type BreakDetail = { breakItem: Break; comments: Comment[]; history: AuditEntry[] }
+
+export function getBreak(session: Session, id: string): Promise<BreakDetail> {
+  return apiFetch(session, `/breaks/${id}`)
+}
+
+/** Assigns to a user, or unassigns with null. */
+export function assignBreak(session: Session, id: string, assigneeId: number | null): Promise<Break> {
+  return apiFetch(session, `/breaks/${id}/assign`, { method: 'POST', body: JSON.stringify({ assigneeId }) })
+}
+
+export function addComment(session: Session, id: string, body: string): Promise<Comment> {
+  return apiFetch(session, `/breaks/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) })
+}
+
+// --- adjustments: the same shape as the Adjustment record
+
+export type Adjustment = {
+  id: number
+  breakId: number
+  type: string
+  amount: number
+  currency: string
+  reason: string
+  status: string
+  makerId: number
+  checkerId: number | null
+  decisionNote: string | null
+  ledgerEntryId: number | null
+  createdAt: string
+  decidedAt: string | null
+  postedAt: string | null
+}
+
+/** What fixing each kind of break does to the books. The server picks the type; this only explains it. */
+export const ADJUSTMENT_FOR_KIND: Record<string, string> = {
+  UNMATCHED_INTERNAL: 'WRITE_OFF: the bank will never pay this, so book it as a loss',
+  UNMATCHED_BANK: 'SUSPENSE: park the money we received until someone finds what it is for',
+  DUPLICATE: 'REFUND_TO_BANK: the bank paid twice; record that we owe the extra back',
+}
+
+export function adjustmentsForBreak(session: Session, breakId: string): Promise<Adjustment[]> {
+  return apiFetch(session, `/adjustments?breakId=${breakId}`)
+}
+
+export function proposeAdjustment(session: Session, breakId: string, reason: string): Promise<Adjustment> {
+  return apiFetch(session, `/breaks/${breakId}/adjustments`, { method: 'POST', body: JSON.stringify({ reason }) })
+}
+
+/** "2026-12-17T17:19:47.085Z" → "17 Dec 2026, 22:49" in the user's own time zone. */
+export function when(instant: string): string {
+  return new Date(instant).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+}

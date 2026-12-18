@@ -222,6 +222,19 @@ class AdjustmentFlowTest {
     }
 
     @Test
+    void adjustmentsCanBeListedForOneBreak() {
+        long b = unpaidBreak(50_000);
+        long other = unpaidBreak(70_000);
+        long first = proposedBy(alice, b);
+        decide(first, "reject", bob, Role.OPS_CHECKER);
+        long second = proposedBy(alice, b);
+        proposedBy(alice, other);
+
+        assertThat(mvc.get().with(Auth.as(bob, Role.OPS_CHECKER)).uri("/adjustments?breakId={b}", b)).hasStatusOk()
+                .bodyJson().extractingPath("$[*].id").asArray().containsExactly((int) first, (int) second);
+    }
+
+    @Test
     void onlyOneLiveProposalPerBreak() {
         long b = unpaidBreak(50_000);
         proposedBy(alice, b);
