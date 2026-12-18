@@ -88,3 +88,8 @@ button.secondary { background: #eaeef2; color: #1f2328; }
 .status-POSTED { background: #dafbe1; color: #116329; }
 .status-REJECTED, .status-CANCELLED { background: #ffebe9; color: #a40e26; }
 .stack > p, .stack > h3 { margin: 0; }
+
+.spread { justify-content: space-between; align-items: center; }
+.warning { background: #fff8c5; color: #7d4e00; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
+button.danger { background: #cf222e; }
+button.danger:disabled { background: #eba4a9; }
