@@ -1,0 +1,45 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1f2328;
+  background: #f6f7f9;
+}
+body { margin: 0; }
+main { padding: 24px; }
+
+.card {
+  background: #fff;
+  border: 1px solid #d8dde3;
+  border-radius: 8px;
+  padding: 24px;
+}
+.login {
+  width: 320px;
+  margin: 15vh auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.login h1 { margin: 0 0 4px; font-size: 22px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+input { padding: 8px; border: 1px solid #c4cad1; border-radius: 6px; font-size: 14px; }
+button {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #2457c5;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+button:disabled { background: #9db0d8; cursor: default; }
+button.link { background: none; color: #2457c5; padding: 0 0 0 12px; }
+.error { color: #b42318; margin: 0; font-size: 14px; }
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  background: #fff;
+  border-bottom: 1px solid #d8dde3;
+}
