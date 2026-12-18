@@ -20,12 +20,12 @@ public record InjectedIssue(String kind, String paymentId, String type, String d
      */
     public java.util.Optional<Category> category() {
         return java.util.Optional.ofNullable(switch (kind) {
-            case "FEE_AS_NET" -> Category.____1____;
+            case "FEE_AS_NET" -> Category.MDR_DEDUCTION;
             case "REFUND_PENDING" -> Category.REFUND_PENDING;
             case "DUPLICATE" -> Category.DUPLICATE;
-            case "LATE_CUTOFF" -> Category.____2____;
-            case "MISSING" -> Category.____3____;
-            default -> ____4____;
+            case "LATE_CUTOFF" -> Category.TIMING;
+            case "MISSING" -> Category.UNKNOWN;
+            default -> null;
         });
     }
 }
