@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { type Session } from './api'
+import BreaksPage from './BreaksPage'
 import LoginPage from './LoginPage'
 import RunsPage from './RunsPage'
 import RunSummaryPage from './RunSummaryPage'
@@ -30,6 +31,7 @@ export default function App() {
         <nav>
           <strong>Recon Ops</strong>
           <NavLink to="/runs">Runs</NavLink>
+          <NavLink to="/breaks">Breaks</NavLink>
         </nav>
         <span>
           {session.username} · {session.roles.join(', ')}
@@ -42,6 +44,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/runs" replace />} />
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/runs/:id" element={<RunSummaryPage />} />
+          <Route path="/breaks" element={<BreaksPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

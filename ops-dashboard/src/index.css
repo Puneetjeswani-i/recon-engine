@@ -61,3 +61,12 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eaeef2; }
 th { color: #57606a; font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+select { padding: 8px; border: 1px solid #c4cad1; border-radius: 6px; font-size: 14px; background: #fff; min-width: 160px; }
+.mono { font-family: ui-monospace, monospace; font-size: 13px; }
+.status { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #eaeef2; white-space: nowrap; }
+.status-OPEN { background: #fff1e5; color: #9a3c00; }
+.status-IN_PROGRESS { background: #ddf4ff; color: #0550ae; }
+.status-PENDING_APPROVAL { background: #fbefff; color: #6e40c9; }
+.status-RESOLVED, .status-AUTO_RESOLVED { background: #dafbe1; color: #116329; }
+.card > p.muted:first-child { margin-top: 0; }
