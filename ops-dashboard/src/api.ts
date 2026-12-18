@@ -39,3 +39,53 @@ function readClaims(token: string): { username: string; roles: string[] } {
   const claims = JSON.parse(atob(payload))
   return { username: claims.username, roles: claims.roles ?? [] }
 }
+
+/**
+ * Any call to recon with the user's token. Non-2xx becomes ApiError with the server's message
+ * (Spring's ProblemDetail puts it in "detail"), so screens can show why: 403, 404, 409...
+ */
+export async function apiFetch<T>(session: Session, path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch('/api' + path, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + session.token,
+      ...init.headers,
+    },
+  })
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null)
+    throw new ApiError(response.status, problem?.detail ?? `${response.status} ${response.statusText}`)
+  }
+  return response.status === 204 ? (undefined as T) : response.json()
+}
+
+// --- recon runs: the same shapes as ReconRunController's records
+
+export type OutcomeTotal = { count: number; amount: number }
+export type RuleTotal = { count: number; amount: number; percentOfInternal: number }
+
+export type RunSummary = {
+  id: number
+  from: string
+  to: string
+  status: string
+  internalCount: number
+  bankCount: number
+  outcomes: Record<string, OutcomeTotal>
+  matchRatePercent: number
+  matchedByRule: Record<string, RuleTotal>
+}
+
+export function startRun(session: Session, from: string, to: string): Promise<RunSummary> {
+  return apiFetch(session, '/recon-runs', { method: 'POST', body: JSON.stringify({ from, to }) })
+}
+
+export function getRunSummary(session: Session, id: string): Promise<RunSummary> {
+  return apiFetch(session, `/recon-runs/${id}/summary`)
+}
+
+/** Paise to rupees for display: 123456 → "₹1,234.56". Money stays a whole number of paise until here. */
+export function rupees(paise: number): string {
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100)
+}
