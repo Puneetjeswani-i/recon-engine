@@ -79,6 +79,22 @@ services:
       kafka:
         condition: service_healthy
 
+  ollama:
+    # Runs AI models locally (M10): break data never leaves the machine. Pull a model once with
+    #   docker compose exec ollama ollama pull qwen2.5:3b
+    # It's kept in the ollamadata volume. CPU only here; ~5-15 s per answer for a 3B model.
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollamadata:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
 volumes:
   pgdata:
   kafkadata:
+  ollamadata:
