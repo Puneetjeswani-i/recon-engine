@@ -43,3 +43,21 @@ button.link { background: none; color: #2457c5; padding: 0 0 0 12px; }
   background: #fff;
   border-bottom: 1px solid #d8dde3;
 }
+
+nav { display: flex; gap: 20px; align-items: center; }
+nav a { color: #57606a; text-decoration: none; }
+nav a.active { color: #1f2328; font-weight: 600; }
+main { max-width: 960px; margin: 0 auto; }
+h2 { margin: 0; display: flex; gap: 12px; align-items: baseline; }
+h3 { margin: 0 0 12px; font-size: 16px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.muted { color: #57606a; font-size: 14px; font-weight: normal; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #dafbe1; color: #116329; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tile { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; }
+.tile strong { font-size: 26px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eaeef2; }
+th { color: #57606a; font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
