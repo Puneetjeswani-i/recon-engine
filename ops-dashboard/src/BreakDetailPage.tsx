@@ -32,11 +32,11 @@ export default function BreakDetailPage() {
   })
 
   const [commentText, setCommentText] = useState('')
-  const comment = ____1____({
-    ____2____: () => addComment(session, id!, commentText),
+  const comment = useMutation({
+    mutationFn: () => addComment(session, id!, commentText),
     onSuccess: () => {
-      ____3____('')
-      queryClient.____4____({ queryKey: [____5____, id] })
+      setCommentText('')
+      queryClient.invalidateQueries({ queryKey: ['break', id] })
     },
   })
 
