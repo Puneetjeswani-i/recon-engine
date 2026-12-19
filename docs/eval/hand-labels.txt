@@ -1,0 +1,332 @@
+#1 (break 504)
+In our books but not matched to any bank line.
+Type REFUND, amount 2056.02 INR, payment pay_216f1ad3-4a8c-4f99-9bfb-58765eed2582, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 12:32 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#2 (break 401)
+In our books but not matched to any bank line.
+Type SALE, amount 3416.34 INR, payment pay_579ad707-5fb5-48b8-baa3-46191b00ee66, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:44 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#3 (break 194)
+In our books but not matched to any bank line.
+Type SALE, amount 17851.76 INR, payment pay_4be66d37-ad52-478e-aa83-a4ab228da36c, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:33 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#4 (break 586)
+On the bank's statement but not matched to anything in our books.
+Type SALE, amount 19450.87 INR, payment pay_ecade752-9987-4273-8c0e-a998ee7299f2, date 2031-09-14.
+The same payment IS on our books, but for 19543.11 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+
+#5 (break 169)
+In our books but not matched to any bank line.
+Type REFUND, amount 6711.44 INR, payment pay_8667be23-7963-4dd6-9d5b-27e351e7b765, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 17:16 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#6 (break 220)
+In our books but not matched to any bank line.
+Type SALE, amount 12589.32 INR, payment pay_91a12e77-7df8-4cf6-925a-09125bd068cb, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 14:02 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#7 (break 323)
+In our books but not matched to any bank line.
+Type SALE, amount 7505.15 INR, payment pay_d7de8d27-0b87-4766-b2b0-6426700c3dca, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 10:53 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#8 (break 590)
+On the bank's statement but not matched to anything in our books.
+Type SALE, amount 6709.35 INR, payment pay_a55fd13e-b66c-4fcf-822c-1c56d2d0f087, date 2031-09-14.
+The same payment IS on our books, but for 6741.16 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+
+#9 (break 518)
+In our books but not matched to any bank line.
+Type REFUND, amount 8520.83 INR, payment pay_f229872f-bef8-43b3-aa62-3db4e5b39633, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 21:47 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#10 (break 514)
+In our books but not matched to any bank line.
+Type SALE, amount 7532.31 INR, payment pay_631265cc-e702-47a3-9dde-b7fc9f283ac5, date 2031-09-14.
+The same payment IS on the bank's statement, but for 7496.77 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+We posted it at 13:59 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#11 (break 193)
+In our books but not matched to any bank line.
+Type SALE, amount 4283.03 INR, payment pay_ddc279a0-cc87-4938-8c68-7194d4ca67aa, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 09:51 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#12 (break 40)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 10675.58 INR, payment pay_1a3cdeed-b9aa-4518-bba2-3516187fa83a, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#13 (break 377)
+In our books but not matched to any bank line.
+Type SALE, amount 1276.01 INR, payment pay_7eb1c07f-cd45-4015-862d-520e2e331389, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 20:25 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#14 (break 66)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 2601.30 INR, payment pay_9b8b4a8f-9541-4791-b980-ae85138239e4, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#15 (break 270)
+In our books but not matched to any bank line.
+Type SALE, amount 5016.30 INR, payment pay_29a414b2-b1d1-4b07-b9a0-087c2066449d, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 15:41 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#16 (break 503)
+In our books but not matched to any bank line.
+Type SALE, amount 2516.50 INR, payment pay_49e643bb-05ae-4eb4-83ac-0aa7f8a063e1, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:56 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#17 (break 337)
+In our books but not matched to any bank line.
+Type SALE, amount 2472.17 INR, payment pay_4b3b6b26-4fc8-4641-9c53-8dc798bf67e9, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 21:03 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#18 (break 241)
+In our books but not matched to any bank line.
+Type SALE, amount 7512.19 INR, payment pay_2d0f5efa-d0b8-4c1a-8f58-d4a25522f3a7, date 2031-09-14.
+The same payment IS on the bank's statement, but for 7476.75 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+We posted it at 11:31 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#19 (break 118)
+In our books but not matched to any bank line.
+Type SALE, amount 15840.87 INR, payment pay_ad590b6f-79b9-40a0-953f-7cef6f30021d, date 2031-09-14.
+The same payment IS on the bank's statement, but for 15766.11 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+We posted it at 17:49 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#20 (break 496)
+In our books but not matched to any bank line.
+Type SALE, amount 9873.66 INR, payment pay_c9df7e69-794f-443d-88e2-2355bebef9bc, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 14:30 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#21 (break 84)
+In our books but not matched to any bank line.
+Type SALE, amount 7049.01 INR, payment pay_a1269c1c-2443-441a-8264-79ffe5157ab9, date 2031-09-14.
+The same payment IS on the bank's statement, but for 7015.75 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+We posted it at 19:43 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#22 (break 61)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 8903.29 INR, payment pay_8bd6b863-ec56-4c05-b319-79002fc0ff89, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#23 (break 39)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 12315.16 INR, payment pay_8995d034-b1a1-40c0-84fe-9186d3b2e1bf, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#24 (break 52)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 7615.38 INR, payment pay_e243bad0-1669-43d0-a931-11a71b1b9fbc, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#25 (break 454)
+In our books but not matched to any bank line.
+Type REFUND, amount 2244.55 INR, payment pay_973cc8d6-c0ec-42c1-882c-d1fb9542c224, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 21:46 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#26 (break 240)
+In our books but not matched to any bank line.
+Type SALE, amount 3690.46 INR, payment pay_1441dba9-2374-41b1-9373-7baf47a9ce18, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:51 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#27 (break 550)
+On the bank's statement but not matched to anything in our books.
+Type SALE, amount 14731.32 INR, payment pay_e770e9fd-54c6-4c76-b0f6-d145073a8c8b, date 2031-09-14.
+The same payment IS on our books, but for 14801.17 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+
+#28 (break 30)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 7728.70 INR, payment pay_4e0cf704-2de4-46a3-9949-43b946b549bb, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#29 (break 247)
+In our books but not matched to any bank line.
+Type SALE, amount 5492.97 INR, payment pay_fc6bec07-59f7-483d-9207-3a1f2d6dd059, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:27 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#30 (break 253)
+In our books but not matched to any bank line.
+Type SALE, amount 356.60 INR, payment pay_8783b3a9-b28e-4a83-b52d-eac1882f5b9e, date 2031-09-14.
+The same payment IS on the bank's statement, but for 354.93 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+We posted it at 18:54 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#31 (break 491)
+In our books but not matched to any bank line.
+Type SALE, amount 188.53 INR, payment pay_02e9fc9e-a399-465f-aa12-65c549b03da9, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:55 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#32 (break 380)
+In our books but not matched to any bank line.
+Type REFUND, amount 6138.36 INR, payment pay_4d789397-db06-40b0-b799-d33d5c4e2452, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 12:42 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#33 (break 313)
+In our books but not matched to any bank line.
+Type SALE, amount 7099.97 INR, payment pay_b2e362b5-8b9d-49a7-a81f-c1c0dfcc0f5b, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 13:23 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#34 (break 58)
+A bank line that repeats one already matched to our transaction.
+Type REFUND, amount 7925.27 INR, payment pay_20c3f3fe-1a11-4dfe-8fad-88b96a6e04f5, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#35 (break 45)
+A bank line that repeats one already matched to our transaction.
+Type REFUND, amount 59.25 INR, payment pay_f4c4cedb-25de-46ae-b930-f4092b6bb5ca, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#36 (break 249)
+In our books but not matched to any bank line.
+Type REFUND, amount 7402.66 INR, payment pay_807456c8-d4c4-42bc-9a75-c5c6a58f1b75, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 14:11 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#37 (break 257)
+In our books but not matched to any bank line.
+Type SALE, amount 8344.53 INR, payment pay_b485e194-e260-4a2d-8f13-e809c5c7061b, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 17:17 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#38 (break 180)
+In our books but not matched to any bank line.
+Type SALE, amount 2094.68 INR, payment pay_33828a9a-ae3e-493c-bfb7-48f9b70f8165, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:48 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#39 (break 355)
+In our books but not matched to any bank line.
+Type SALE, amount 19271.05 INR, payment pay_a6548d64-d778-4ea7-b94a-16c470cf30ff, date 2031-09-14.
+The same payment IS on the bank's statement, but for 19180.10 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+We posted it at 12:47 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#40 (break 466)
+In our books but not matched to any bank line.
+Type REFUND, amount 1257.03 INR, payment pay_bc6b0d3d-c10a-4faf-80d6-59c0ab9d37b6, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 10:28 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#41 (break 465)
+In our books but not matched to any bank line.
+Type REFUND, amount 6033.26 INR, payment pay_a53f68b2-982a-4e0b-ac8e-6356f59f6b8f, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 18:18 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#42 (break 375)
+In our books but not matched to any bank line.
+Type REFUND, amount 8002.76 INR, payment pay_bd66a8e8-4ce4-48c6-8580-0d64e324aa22, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 10:49 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#43 (break 528)
+On the bank's statement but not matched to anything in our books.
+Type SALE, amount 17431.63 INR, payment pay_c435fdc4-2847-42d2-98b9-094afba5ed57, date 2031-09-14.
+The same payment IS on our books, but for 17514.28 INR.
+The bank's amount is lower than ours by exactly the fee plus GST our contract allows.
+
+#44 (break 222)
+In our books but not matched to any bank line.
+Type SALE, amount 14340.45 INR, payment pay_1488ba6f-7ed9-40a0-bce3-eb2e06f63543, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:06 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#45 (break 490)
+In our books but not matched to any bank line.
+Type SALE, amount 17730.52 INR, payment pay_972488d9-a6aa-4259-a894-be56e9d72a88, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:55 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#46 (break 89)
+In our books but not matched to any bank line.
+Type SALE, amount 4980.84 INR, payment pay_3b815457-c3b0-40f4-9f9f-f63cc3b1fbec, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 23:51 India time, AFTER the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#47 (break 28)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 894.14 INR, payment pay_196c4802-d58c-4ee2-b410-c701d47bb054, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#48 (break 32)
+A bank line that repeats one already matched to our transaction.
+Type SALE, amount 14347.33 INR, payment pay_568f13d7-dc38-440c-9b06-66a8fc058077, date 2031-09-14.
+The bank's file for the next day has NOT been imported yet.
+
+#49 (break 485)
+In our books but not matched to any bank line.
+Type REFUND, amount 6843.49 INR, payment pay_85c3b741-ee6d-4cd1-a3b5-889d5d5fa8f7, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 10:41 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+
+#50 (break 116)
+In our books but not matched to any bank line.
+Type SALE, amount 7193.40 INR, payment pay_09b39ee3-e930-481e-b6d8-0e6e0dae16ed, date 2031-09-14.
+Nothing for this payment on the other side.
+We posted it at 10:15 India time, before the bank's daily cut-off.
+The bank's file for the next day has NOT been imported yet.
+

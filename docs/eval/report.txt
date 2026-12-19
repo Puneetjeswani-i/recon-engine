@@ -1,0 +1,17 @@
+RULES: 196 of 200 right = 98.0%
+truth \ said    MDR_DEDU REFUND_P DUPLICAT   TIMING  UNKNOWN   recall
+MDR_DEDUCTION         40        0        0        0        0   100.0%
+REFUND_PENDING         0       40        0        0        0   100.0%
+DUPLICATE              0        0       40        0        0   100.0%
+TIMING                 0        0        0       40        0   100.0%
+UNKNOWN                0        4        0        0       36    90.0%
+
+AI (qwen2.5:3b): 157 of 200 right = 78.5%
+truth \ said    MDR_DEDU REFUND_P DUPLICAT   TIMING  UNKNOWN   recall
+MDR_DEDUCTION         40        0        0        0        0   100.0%
+REFUND_PENDING         0       40        0        0        0   100.0%
+DUPLICATE              0        0       40        0        0   100.0%
+TIMING                 0        3        0       37        0    92.5%
+UNKNOWN                0        4        0       36        0     0.0%
+
+AI time per break: 7.8s average

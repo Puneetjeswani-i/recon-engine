@@ -34,7 +34,7 @@ public class EvidenceBuilder {
                         (Long) rs.getObject(4), rs.getString(5), rs.getString(6), rs.getLong(7),
                         rs.getObject(8, LocalDate.class)))
                 .optional()
-                .orElseThrow(() -> new IllegalArgumentException("no break " + breakId));
+                .orElseThrow(() -> new com.recon.recon.breaks.BreakNotFoundException(breakId));
 
         Long other = otherSideAmount(b);
         boolean feeGap = false;
