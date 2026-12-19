@@ -32,9 +32,9 @@ public record BankFeeSchedule(int feeBps, int gstPercent, LocalTime cutoff) {
      * @param bankAmount what the bank's line says (paise)
      */
     public boolean gapIsTheFee(long ourAmount, long bankAmount, String type) {
-        long fee = ____1____(ourAmount, type);
-        long gst = expectedGst(____2____);
-        long gap = ourAmount ____3____ bankAmount;
-        return gap > 0 && gap == ____4____;
+        long fee = expectedFee(ourAmount, type);
+        long gst = expectedGst(fee);
+        long gap = ourAmount - bankAmount;
+        return gap > 0 && gap == fee + gst;
     }
 }
