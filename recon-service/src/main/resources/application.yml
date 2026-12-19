@@ -2,6 +2,11 @@
 spring:
   application:
     name: recon-service
+  ai:
+    ollama:
+      base-url: ${OLLAMA_URL:http://localhost:11434}   # M10: the local model (docker compose up -d ollama)
+    retry:
+      max-attempts: 2        # a slow or stuck model should fail fast, not retry for minutes
   profiles:
     # When no profile is given (e.g. plain `spring-boot:run`), use the local docker-compose setup.
     default: local
