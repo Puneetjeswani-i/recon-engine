@@ -19,7 +19,9 @@ public class AiClassifier implements BreakClassifier {
             that did not match between our books and the bank's settlement statement. Code checked the facts and
             they are correct; do not recalculate amounts.
 
-            Choose the single most likely cause:
+            Check the categories IN THIS ORDER and pick the FIRST one whose sign fully fits the facts:
+            DUPLICATE, then MDR_DEDUCTION, then REFUND_PENDING, then TIMING, then UNKNOWN.
+
             - MDR_DEDUCTION: the bank reported its net amount, with its fee already taken off, as if it were the
               full amount. Sign: the same payment is on both sides and the bank's amount is lower by exactly the
               fee plus GST.
@@ -27,7 +29,8 @@ public class AiClassifier implements BreakClassifier {
               with nothing for it at the bank.
             - DUPLICATE: the bank sent the same line twice. Sign: a bank line that repeats one already matched.
             - TIMING: the bank will report it in a later file. Sign: posted AFTER the bank's daily cut-off, and
-              the bank's file for the next day has NOT been imported yet.
+              the bank's file for the next day has NOT been imported yet. TIMING needs BOTH. If it was posted
+              BEFORE the cut-off, or the next day's file HAS been imported, it is NOT TIMING.
             - UNKNOWN: none of these signs fit. Do not guess; UNKNOWN sends it to a person.
 
             confidence: a number from 0 to 1.
