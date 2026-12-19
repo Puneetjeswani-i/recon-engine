@@ -28,6 +28,11 @@ spring:
       initialize-schema: never    # Spring Batch's tables come from Flyway (V2)
 
 recon:
+  # Our contract with the bank (M10): what it may charge and when its day ends. Recon checks its numbers against it.
+  bank:
+    fee-bps: 40          # 0.40% on SALE; nothing on REFUND or CHARGEBACK
+    gst-percent: 18
+    cutoff: "23:00"      # India time: later payments are in the next day's file
   kafka:
     enabled: true                         # tests that don't need Kafka switch it off (src/test/resources/config)
   ledger:
