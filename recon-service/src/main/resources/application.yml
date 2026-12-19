@@ -57,7 +57,25 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+  # M11: metrics and traces go out over OTLP to the LGTM container (docker compose: grafana on :3000).
+  # Off by default so tests don't try to reach it; the local profile switches it on.
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORT:false}
+        url: ${OTLP_URL:http://localhost:4318}/v1/metrics
+        step: 10s
+  tracing:
+    export:
+      enabled: ${OTEL_EXPORT:false}
+    sampling:
+      probability: 1.0          # keep every trace: fine for a dev box, too much for production
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_URL:http://localhost:4318}/v1/traces
   endpoint:
     health:
       probes:

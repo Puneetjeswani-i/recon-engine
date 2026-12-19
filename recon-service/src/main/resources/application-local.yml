@@ -11,6 +11,8 @@ management:
   endpoint:
     health:
       show-details: always   # fine locally; never expose details publicly in prod
+  otlp.metrics.export.enabled: true     # send to the LGTM container (M11)
+  tracing.export.enabled: true
 
 recon:
   security:

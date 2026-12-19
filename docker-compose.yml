@@ -68,6 +68,17 @@ services:
       timeout: 3s
       retries: 10
 
+  # M11: Grafana + Prometheus (metrics) + Tempo (traces) + Loki (logs) + an OpenTelemetry collector, in ONE
+  # container. Great for learning; production runs each piece separately. Grafana: http://localhost:3000
+  lgtm:
+    image: grafana/otel-lgtm:latest
+    ports:
+      - "3000:3000"    # Grafana UI (no login locally)
+      - "4317:4317"    # OTLP over gRPC
+      - "4318:4318"    # OTLP over HTTP: the services send metrics and traces here
+    volumes:
+      - lgtmdata:/data
+
   kafka-ui:
     image: kafbat/kafka-ui:latest
     ports:
@@ -95,6 +106,7 @@ services:
       retries: 10
 
 volumes:
+  lgtmdata:
   pgdata:
   kafkadata:
   ollamadata:
