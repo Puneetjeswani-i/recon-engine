@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.ollama.OllamaChatModel;
-import org.springframework.ai.ollama.api.OllamaApi;
 
 /**
  * The real model on the textbook breaks. Needs Ollama on localhost:11434 with the model pulled, so it only runs
@@ -19,7 +18,7 @@ class AiClassifierLiveTest {
 
     @Test
     void textbookBreaks() {
-        var model = OllamaChatModel.builder().ollamaApi(OllamaApi.builder().build()).build();
+        var model = OllamaChatModel.builder().ollamaApi(ClassifyConfig.ollamaApiAt("http://localhost:11434")).build();
         var ai = new AiClassifier(ChatClient.builder(model), System.getProperty("model", "qwen2.5:3b"));
 
         Map<Evidence, BreakCategory> expected = new LinkedHashMap<>();
