@@ -239,6 +239,17 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
     `{ category: enum[MDR_DEDUCTION, REFUND_PENDING, DUPLICATE, TIMING, UNKNOWN], confidence, explanation }`.
   - ✍️ Label 50–100 breaks by hand → measure accuracy. AI only *suggests*; humans still approve.
 - **Done when:** you have an accuracy number and the dashboard shows the suggestion + reason.
+- **Done:**
+  - [x] Ollama in docker compose with a small local model (qwen2.5:3b on CPU); Spring AI `ChatClient` with
+        structured output: the answer is forced into the `{category, confidence, explanation}` JSON schema
+  - [x] bank-sim makes every kind of break (fee taken off, refund pending, duplicate, after cut-off, unknown) and writes
+        a truth file with the cause (✍️ the cause mapping)
+  - [x] code gathers the facts (`EvidenceBuilder`: other side, fee gap ✍️, posting time vs cut-off), the model only decides;
+        `RulesClassifier` is the baseline
+  - [x] ✍️ exam on 200 real breaks, 40 per cause (`docs/eval/`): **rules 98.0%, AI 78.5%**; 50 labelled by hand
+  - [x] `GET /breaks/{id}/suggestion?by=rules|ai` (tested, in the role matrix); the break page shows the rules' answer,
+        the AI on request, the reason, the facts, and a warning when they disagree. Checked in a real browser
+  - [x] learning-log entry written
 
 ---
 

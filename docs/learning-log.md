@@ -166,3 +166,29 @@
   TypeScript build (`npm run build`) catches them like `mvn compile` would.
 - **Gotcha:** use `===` in JavaScript. `1 == "1"` is true because `==` converts types.
 - **Decisions:** Vite (a), TanStack Query (a), token in memory (a), React Router (a), filters in the URL (a).
+
+## M10 — AI break classifier (Spring AI + Ollama)
+- **Built:** bank-sim breaks with a known cause, `EvidenceBuilder` (facts by code), `RulesClassifier`, `AiClassifier`
+  (local qwen2.5:3b via Spring AI, JSON-schema output), an exam on 200 real breaks, and a "Likely cause" card on the
+  break page.
+- **Result:** rules 98.0%, AI 78.5%, me 10/10 on my batch. Numbers and confusion matrices are in `docs/eval/`.
+- **Learned:** measure an AI before trusting it. You need an answer key (bank-sim's truth file), a balanced sample
+  (40 of each cause, or the common cause hides the rare ones) and a confusion matrix, which shows *which* mistakes,
+  not just how many.
+- **Learned:** AI can be confidently wrong. The model said TIMING with confidence 1.00 on breaks posted at 14:02,
+  after reading "before the cut-off". Its confidence number tells you nothing about whether it's right.
+- **Learned:** code gathers facts, AI decides. Code did the arithmetic (fee gap) and the clock check (cut-off), so
+  the AI never computes, it only chooses. Even then, a small model misread a plain sentence.
+- **Learned:** when the rule can be written down, a plain `if` beats an LLM: more accurate, instant, free and
+  explainable. An AI earns its place on messy input (free text, odd formats), not on facts code can check exactly.
+- **Learned:** some mistakes can't be fixed by any classifier. A refund the bank lost and a refund it hasn't
+  processed yet leave the same facts; only asking the bank tells them apart.
+- **Learned:** AI only suggests. Show the rules first, the AI as a second opinion, warn when they disagree, and keep
+  the human maker-checker for any money movement.
+- **Gotcha:** a slow model plus a short HTTP timeout plus retries means minutes of silent waiting. Use a dedicated
+  client with a long read timeout and only 2 attempts, and warm the model up first.
+- **Gotcha:** `useQuery` runs as soon as the page opens; `enabled: false` waits for the button, and
+  `staleTime: Infinity` stops it asking the slow model again when you switch tabs.
+- **Decisions:** small local model, classify on demand, varied bank-sim breaks with truth (a, a, a); code gathers
+  facts, AI decides, plus a rules baseline; strict TIMING rule plus step-by-step order; anyone who can read a break
+  may ask (a); rules first, AI as a second opinion (a); suggestion on demand, nothing saved (a).
