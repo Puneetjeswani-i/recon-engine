@@ -5,6 +5,7 @@ import {
   ADJUSTMENT_FOR_KIND, BREAK_KINDS, addComment, adjustmentsForBreak, assignBreak, getBreak, proposeAdjustment,
   rupees, when, type Break,
 } from './api'
+import SuggestionCard from './SuggestionCard'
 import { hasRole, useSession } from './session'
 
 const ACTIVE = ['OPEN', 'IN_PROGRESS', 'PENDING_APPROVAL']
@@ -80,6 +81,8 @@ export default function BreakDetailPage() {
       {b.kind === 'DUPLICATE' && (
         <p className="muted">This bank line repeats one that already matched our transaction: the bank paid it twice.</p>
       )}
+
+      {active && <SuggestionCard breakId={id!} />}
 
       <section className="card stack">
         <h3>Work</h3>

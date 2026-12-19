@@ -65,6 +65,7 @@ class RoleMatrixTest {
 
             allow(GET, "/breaks", OPS_MAKER, OPS_CHECKER, ADMIN),
             allow(GET, "/breaks/{id}", OPS_MAKER, OPS_CHECKER, ADMIN),
+            allow(GET, "/breaks/{id}/suggestion", OPS_MAKER, OPS_CHECKER, ADMIN),
             allow(POST, "/breaks/{id}/assign", OPS_MAKER, OPS_CHECKER),
             allow(POST, "/breaks/{id}/comments", OPS_MAKER, OPS_CHECKER),
 

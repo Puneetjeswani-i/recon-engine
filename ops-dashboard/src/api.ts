@@ -200,3 +200,26 @@ export function listAdjustments(session: Session, status: string): Promise<Adjus
 export function decideAdjustment(session: Session, id: number, action: 'approve' | 'reject', note: string): Promise<Adjustment> {
   return apiFetch(session, `/adjustments/${id}/${action}`, { method: 'POST', body: JSON.stringify({ note }) })
 }
+
+export type BreakCategory = 'MDR_DEDUCTION' | 'REFUND_PENDING' | 'DUPLICATE' | 'TIMING' | 'UNKNOWN'
+
+/** A classifier's guess at why a break happened. Only a suggestion: nothing is saved. */
+export type CauseSuggestion = {
+  by: string                // "rules" or the model's name
+  category: BreakCategory
+  confidence: number        // 0..1
+  explanation: string
+  facts: string             // exactly what the classifier was given
+}
+
+export function suggestCause(session: Session, breakId: string, by: 'rules' | 'ai'): Promise<CauseSuggestion> {
+  return apiFetch(session, `/breaks/${breakId}/suggestion?by=${by}`)
+}
+
+export const CAUSES: Record<BreakCategory, string> = {
+  MDR_DEDUCTION: 'Bank fee taken off (MDR)',
+  REFUND_PENDING: 'Refund not processed by the bank yet',
+  DUPLICATE: 'Bank sent the same line twice',
+  TIMING: "In the bank's next file (after cut-off)",
+  UNKNOWN: 'Unknown: needs a person',
+}
