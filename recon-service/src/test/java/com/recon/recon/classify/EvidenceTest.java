@@ -2,33 +2,18 @@ package com.recon.recon.classify;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.recon.banksim.BankCsv;
-import com.recon.banksim.BankFileGenerator;
-import com.recon.banksim.InjectedIssue;
 import com.recon.banksim.InjectedIssue.Category;
-import com.recon.banksim.LedgerTxn;
-import com.recon.banksim.LedgerTxn.Kind;
-import com.recon.banksim.MessConfig;
 import com.recon.recon.matching.ReconRunService;
 import com.recon.recon.settlement.SettlementImporter;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZonedDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.batch.core.BatchStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -52,7 +37,6 @@ class EvidenceTest {
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
     static final LocalDate DAY = LocalDate.of(2031, 5, 6);
-    static final Pattern POSTED = Pattern.compile("posted (\\d\\d:\\d\\d)");
 
     @Autowired
     SettlementImporter importer;
@@ -71,52 +55,7 @@ class EvidenceTest {
 
     @BeforeAll
     void oneMessyDay(@TempDir Path dir) throws Exception {
-        Random random = new Random(7);
-        List<LedgerTxn> txns = new ArrayList<>();
-        for (int i = 0; i < 3_000; i++) {
-            String pay = "pay_" + UUID.randomUUID();
-            long amount = 10_000 + random.nextLong(2_000_000);
-            txns.add(new LedgerTxn(Kind.CAPTURE, pay, amount, DAY));
-            if (random.nextDouble() < 0.2) {
-                txns.add(new LedgerTxn(Kind.REFUND, pay, amount / 2 + 1, DAY));
-            }
-        }
-        var bank = BankFileGenerator.generate(txns, MessConfig.forClassifier(7));
-
-        Map<String, LocalTime> postedAt = new HashMap<>();
-        for (InjectedIssue issue : bank.issues()) {
-            Matcher m = POSTED.matcher(issue.detail());
-            if (m.find()) {
-                postedAt.put(issue.paymentId() + ":" + issue.type(), LocalTime.parse(m.group(1)));
-            }
-        }
-        long entryId = 1;
-        for (LedgerTxn t : txns) {
-            String key = t.paymentId() + ":" + t.kind().bankType;
-            LocalTime time = postedAt.getOrDefault(key, LocalTime.of(9, 0).plusMinutes(random.nextInt(13 * 60)));
-            jdbc.sql("""
-                            INSERT INTO ledger_txns (entry_id, event_id, payment_id, kind, amount, currency, txn_date, received_at)
-                            VALUES (:id, :ev, :p, :k, :a, 'INR', :d, :at)""")
-                    .param("id", entryId++).param("ev", UUID.randomUUID()).param("p", t.paymentId())
-                    .param("k", t.kind().name()).param("a", t.amount()).param("d", t.txnDate())
-                    .param("at", ZonedDateTime.of(DAY, time, EvidenceBuilder.INDIA).toOffsetDateTime()).update();
-        }
-        Path file = dir.resolve("classifier.csv");
-        Files.writeString(file, BankCsv.write(bank.rows()));
-        assertThat(importer.importFile(file).status()).isEqualTo(BatchStatus.COMPLETED);
-        runs.run(DAY, DAY);
-
-        Map<String, List<Category>> causes = new HashMap<>();
-        bank.issues().forEach(i -> i.category().ifPresent(c ->
-                causes.computeIfAbsent(i.paymentId() + ":" + i.type(), k -> new ArrayList<>()).add(c)));
-        jdbc.sql("SELECT id, payment_id || ':' || type FROM breaks WHERE payment_id IS NOT NULL")
-                .query((rs, n) -> {
-                    List<Category> c = causes.get(rs.getString(2));
-                    if (c != null && c.size() == 1) {
-                        truth.put(rs.getLong(1), c.getFirst());
-                    }
-                    return null;
-                }).list();
+        truth.putAll(BrokenDay.load(DAY, 3_000, 7, jdbc, importer, runs, dir));
     }
 
     List<Evidence> evidenceFor(Category category) {
