@@ -12,7 +12,7 @@ export default function SuggestionCard({ breakId }: { breakId: string }) {
   const [askedAi, setAskedAi] = useState(false)
 
   // ✍️ 1: the rules answer loads with the page, like the break itself
-  const rules = ____({
+  const rules = useQuery({
     queryKey: ['suggestion', breakId, 'rules'],
     queryFn: () => suggestCause(session, breakId, 'rules'),
   })
@@ -20,13 +20,13 @@ export default function SuggestionCard({ breakId }: { breakId: string }) {
   const ai = useQuery({
     queryKey: ['suggestion', breakId, 'ai'],
     queryFn: () => suggestCause(session, breakId, 'ai'),
-    ____: askedAi,           // ✍️ 2: don't call the model until the button is pressed
+    enabled: askedAi,           // ✍️ 2: don't call the model until the button is pressed
     staleTime: Infinity,     // the facts don't change while you look: never re-ask the model by itself
     retry: false,            // a 503 means the model is down; trying again just waits another 2 minutes
   })
 
   // ✍️ 3: true when both have answered and they picked different causes
-  const disagree = rules.isSuccess && ai.isSuccess && ____
+  const disagree = rules.isSuccess && ai.isSuccess && rules.data.category !== ai.data.category
 
   return (
     <section className="card stack">
