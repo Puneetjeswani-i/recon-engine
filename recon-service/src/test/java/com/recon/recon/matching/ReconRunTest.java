@@ -48,6 +48,9 @@ class ReconRunTest {
     @Autowired
     MockMvcTester mvc;
 
+    @Autowired
+    io.micrometer.core.instrument.MeterRegistry meters;
+
     static LocalDate freshDay() {
         return LocalDate.of(2030, 1, 1).plusDays(DAYS.getAndIncrement() * 10L);
     }
@@ -112,6 +115,29 @@ class ReconRunTest {
                 "UNMATCHED_INTERNAL:pay_b:SALE:50000");
         assertThat(jdbc.sql("SELECT status || ':' || internal_count || ':' || bank_count FROM recon_runs WHERE id = :r")
                 .param("r", run).query(String.class).single()).isEqualTo("COMPLETED:3:4");
+    }
+
+    @Test
+    void aRunReportsItsDurationMatchRateAndOutcomes() {
+        LocalDate day = freshDay();
+        long f = file("COMPLETED");
+        ours("pay_m1", "CAPTURE", 100_000, day);
+        theirs(f, "pay_m1", "SALE", 100_000, day);
+        ours("pay_m2", "CAPTURE", 20_000, day);
+        theirs(f, "pay_m2", "SALE", 20_000, day);
+        ours("pay_m3", "CAPTURE", 50_000, day);                 // bank never paid this
+        theirs(f, "pay_m3x", "SALE", 7_000, day);               // we never booked this
+        long runsBefore = meters.timer("recon.run.duration").count();
+        double matchedBefore = meters.counter("recon.results", "outcome", "MATCHED").count();
+        double unmatchedBankBefore = meters.counter("recon.results", "outcome", "UNMATCHED_BANK").count();
+
+        runs.run(day, day);
+
+        assertThat(meters.timer("recon.run.duration").count()).isEqualTo(runsBefore + 1);
+        assertThat(meters.get("recon.match.rate").gauge().value()).isCloseTo(2.0 / 3, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(meters.counter("recon.results", "outcome", "MATCHED").count()).isEqualTo(matchedBefore + 2);
+        assertThat(meters.counter("recon.results", "outcome", "UNMATCHED_BANK").count()).isEqualTo(unmatchedBankBefore + 1);
+        assertThat(meters.get("recon.breaks.open").gauge().value()).isPositive();
     }
 
     @Test

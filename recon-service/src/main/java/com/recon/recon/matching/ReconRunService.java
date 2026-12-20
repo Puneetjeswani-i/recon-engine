@@ -36,9 +36,12 @@ public class ReconRunService {
     private final List<MatchRule> rules;
 
     private final com.recon.recon.breaks.BreakService breaks;
+    private final ReconMetrics metrics;
 
-    public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch, com.recon.recon.breaks.BreakService breaks) {
+    public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch, com.recon.recon.breaks.BreakService breaks,
+                           ReconMetrics metrics) {
         this.jdbc = jdbc;
+        this.metrics = metrics;
         this.batch = batch;
         this.breaks = breaks;
         this.rules = List.of(new ExactMatchRule(), new AmountDateRule(), new PayoutRule());   // strictest first
@@ -49,6 +52,7 @@ public class ReconRunService {
         if (from.isAfter(to)) {
             throw new IllegalArgumentException("from " + from + " is after to " + to);
         }
+        var stopwatch = metrics.start();
         long runId = jdbc.sql("INSERT INTO recon_runs (period_from, period_to, status) VALUES (:f, :t, 'RUNNING') RETURNING id")
                 .param("f", from).param("t", to).query(Long.class).single();
 
@@ -86,6 +90,11 @@ public class ReconRunService {
                 .param("i", internal.stream().filter(t -> inPeriod.test(t.txnDate())).count())
                 .param("b", bank.stream().filter(b -> inPeriod.test(b.txnDate())).count())
                 .param("id", runId).update();
+        long internalInPeriod = internal.stream().filter(t -> inPeriod.test(t.txnDate())).count();
+        java.util.Map<String, Long> byOutcome = rows.stream().collect(java.util.stream.Collectors.groupingBy(
+                r -> (String) r.getValue("outcome"), java.util.stream.Collectors.counting()));
+        metrics.runFinished(internalInPeriod, byOutcome.getOrDefault("MATCHED", 0L), byOutcome);
+        metrics.stop(stopwatch);
         return runId;
     }
 
