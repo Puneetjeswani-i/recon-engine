@@ -30,7 +30,7 @@ public class ReconMetrics {
         this.runDuration = Timer.builder("recon.run.duration").description("time to run recon over a period")
                 .register(registry);
         // ✍️ 2: a reading taken whenever the metric is exported; the registry keeps the AtomicReference and reads it
-        registry.____("recon.match.rate", lastMatchRate, AtomicReference::get);
+        registry.gauge("recon.match.rate", lastMatchRate, AtomicReference::get);
         Gauge.builder("recon.breaks.open", () -> jdbc.sql(
                         "SELECT count(*) FROM breaks WHERE status IN ('OPEN', 'IN_PROGRESS', 'PENDING_APPROVAL')")
                         .query(Long.class).single())
@@ -39,7 +39,7 @@ public class ReconMetrics {
 
     /** ✍️ 1: start the stopwatch; the run calls stop(sample) at the end */
     public Timer.Sample start() {
-        return Timer.____(registry);
+        return Timer.start(registry);
     }
 
     public void stop(Timer.Sample sample) {
@@ -50,6 +50,6 @@ public class ReconMetrics {
         lastMatchRate.set(internalInPeriod == 0 ? Double.NaN : (double) matched / internalInPeriod);
         // ✍️ 3: add this run's count to the outcome's running total
         byOutcome.forEach((outcome, n) -> Counter.builder("recon.results").tag("outcome", outcome)
-                .register(registry).____(n));
+                .register(registry).increment(n));
     }
 }
