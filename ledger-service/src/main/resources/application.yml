@@ -22,7 +22,10 @@ spring:
       group-id: ledger-service
       auto-offset-reset: earliest    # a brand-new consumer group starts from the oldest event, not "now"
       # (offsets are never auto-committed: Spring commits them itself, see ack-mode)
+    template:
+      observation-enabled: true    # M11: the trace id travels in the message headers (traceparent)
     listener:
+      observation-enabled: true    # M11: ...and the listener continues that trace
       ack-mode: record               # commit the offset after EACH record, once handle() has returned
 
 ledger:

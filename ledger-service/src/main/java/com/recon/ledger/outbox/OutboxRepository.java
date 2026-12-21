@@ -16,12 +16,13 @@ public class OutboxRepository {
 
     public void insert(UUID eventId, String topic, String key, String payload) {
         jdbc.sql("""
-                        INSERT INTO outbox (event_id, topic, message_key, payload)
-                        VALUES (:eventId, :topic, :key, :payload)""")
+                        INSERT INTO outbox (event_id, topic, message_key, payload, traceparent)
+                        VALUES (:eventId, :topic, :key, :payload, :traceparent)""")
                 .param("eventId", eventId)
                 .param("topic", topic)
                 .param("key", key)
                 .param("payload", payload)
+                .param("traceparent", TraceCarrier.current())     // the request's trace, resumed when sent
                 .update();
     }
 
@@ -34,7 +35,7 @@ public class OutboxRepository {
      */
     public List<OutboxMessage> claimUnsent(int limit) {
         return jdbc.sql("""
-                        SELECT id, event_id, topic, message_key, payload
+                        SELECT id, event_id, topic, message_key, payload, traceparent
                         FROM outbox
                         WHERE sent_at IS NULL
                         ORDER BY id
@@ -42,7 +43,7 @@ public class OutboxRepository {
                         FOR UPDATE SKIP LOCKED""")
                 .param("limit", limit)
                 .query((rs, n) -> new OutboxMessage(rs.getLong(1), rs.getObject(2, UUID.class), rs.getString(3),
-                        rs.getString(4), rs.getString(5)))
+                        rs.getString(4), rs.getString(5), rs.getString(6)))
                 .list();
     }
 

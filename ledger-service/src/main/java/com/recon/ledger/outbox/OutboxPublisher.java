@@ -48,10 +48,17 @@ public class OutboxPublisher {
             return 0;
         }
         CompletableFuture<?>[] acks = batch.stream()
-                .map(m -> kafka.send(m.topic(), m.key(), m.payload()))
+                .map(this::send)
                 .toArray(CompletableFuture[]::new);
         CompletableFuture.allOf(acks).get(30, TimeUnit.SECONDS);   // any failure → exception → rollback → retried
         outbox.markSent(batch.stream().map(OutboxMessage::id).toList());
         return batch.size();
+    }
+
+    /** send inside the trace that wrote the row, so the Kafka message (and recon) continue that trace */
+    private CompletableFuture<?> send(OutboxMessage m) {
+        try (var ignored = TraceCarrier.resume(m.traceparent())) {
+            return kafka.send(m.topic(), m.key(), m.payload());
+        }
     }
 }

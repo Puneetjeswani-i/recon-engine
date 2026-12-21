@@ -24,7 +24,10 @@ spring:
     consumer:
       group-id: recon-service
       auto-offset-reset: earliest   # a new recon-service reads the ledger's history from the start
+    template:
+      observation-enabled: true    # M11: the trace id travels in the message headers (traceparent)
     listener:
+      observation-enabled: true    # M11: ...and the listener continues that trace
       ack-mode: record
   batch:
     job:
