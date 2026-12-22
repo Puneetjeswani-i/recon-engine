@@ -62,6 +62,9 @@ class PaymentEventConsumerTest {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    io.micrometer.core.instrument.MeterRegistry meters;
+
     /** The real handler, wrapped so a test can count calls or make it fail. */
     @MockitoSpyBean
     PaymentEventHandler handler;
@@ -107,10 +110,17 @@ class PaymentEventConsumerTest {
     @Test
     void malformedMessageGoesToTheDeadLetterTopicWithoutReachingTheHandler() {
         String key = "pay_broken_" + UUID.randomUUID();
+        var deadLetters = meters.counter("kafka.dead.letters", "topic", Topics.PAYMENTS);
+        double before = deadLetters.count();
 
         kafkaTemplate.send(Topics.PAYMENTS, key, "{this is not json");
 
         var deadLetter = awaitDeadLetter(key);
+        long until = System.currentTimeMillis() + 5_000;     // counted right after the publish: allow a moment
+        while (deadLetters.count() < before + 1 && System.currentTimeMillis() < until) {
+            Thread.onSpinWait();
+        }
+        assertThat(deadLetters.count()).isEqualTo(before + 1);    // M11: the dead letter shows on the dashboard
         assertThat(deadLetter.value()).isEqualTo("{this is not json");
         assertThat(header(deadLetter, "kafka_dlt-exception-cause-fqcn")).contains("jackson");
         verify(handler, never()).handle(argThat(e -> e != null && e.paymentId().equals(key)));

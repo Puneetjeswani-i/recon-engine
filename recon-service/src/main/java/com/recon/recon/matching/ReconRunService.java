@@ -28,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReconRunService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ReconRunService.class);
+
+
     /** How far the bank's transaction date may be from ours. */
     public static final int WINDOW_DAYS = 1;
 
@@ -95,6 +98,10 @@ public class ReconRunService {
                 r -> (String) r.getValue("outcome"), java.util.stream.Collectors.counting()));
         metrics.runFinished(internalInPeriod, byOutcome.getOrDefault("MATCHED", 0L), byOutcome);
         metrics.stop(stopwatch);
+        // key-values become their own JSON fields in structured logs: searchable as runId=8, not by reading text
+        log.atInfo().setMessage("recon run finished").addKeyValue("runId", runId).addKeyValue("from", from)
+                .addKeyValue("to", to).addKeyValue("internal", internalInPeriod)
+                .addKeyValue("matched", byOutcome.getOrDefault("MATCHED", 0L)).log();
         return runId;
     }
 

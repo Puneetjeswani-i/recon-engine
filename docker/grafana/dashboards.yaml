@@ -1,0 +1,7 @@
+# M11: Grafana loads our dashboard from this folder at start-up (mounted by docker-compose.yml).
+apiVersion: 1
+providers:
+  - name: recon-engine
+    type: file
+    options:
+      path: /otel-lgtm/recon-dashboards

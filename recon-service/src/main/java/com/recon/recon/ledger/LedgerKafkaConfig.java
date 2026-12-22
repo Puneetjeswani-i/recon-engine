@@ -34,12 +34,19 @@ class LedgerKafkaConfig {
     }
 
     @Bean
-    DefaultErrorHandler ledgerEntriesErrorHandler(KafkaTemplate<?, ?> template) {
+    DefaultErrorHandler ledgerEntriesErrorHandler(KafkaTemplate<?, ?> template,
+                                                  io.micrometer.core.instrument.MeterRegistry meters) {
         var recoverer = new DeadLetterPublishingRecoverer(template,
                 (record, ex) -> new TopicPartition(DLT, record.partition()));
         var backOff = new ExponentialBackOff(1_000, 2.0);
         backOff.setMaxElapsedTime(60_000);
-        var handler = new DefaultErrorHandler(recoverer, backOff);
+        // M11: count every dead letter, so "messages we gave up on" is a graph and can raise an alert
+        var deadLetters = io.micrometer.core.instrument.Counter.builder("kafka.dead.letters")
+                .tag("topic", Topics.LEDGER_ENTRIES).description("messages sent to the dead-letter topic").register(meters);
+        var handler = new DefaultErrorHandler((record, ex) -> {
+            recoverer.accept(record, ex);
+            deadLetters.increment();
+        }, backOff);
         handler.addNotRetryableExceptions(JacksonException.class, IllegalArgumentException.class);
         return handler;
     }

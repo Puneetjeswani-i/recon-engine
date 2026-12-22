@@ -78,6 +78,9 @@ services:
       - "4318:4318"    # OTLP over HTTP: the services send metrics and traces here
     volumes:
       - lgtmdata:/data
+      # our dashboard, version-controlled: docker/grafana/recon-dashboard.json
+      - ./docker/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/recon.yaml:ro
+      - ./docker/grafana/recon-dashboard.json:/otel-lgtm/recon-dashboards/recon-dashboard.json:ro
 
   kafka-ui:
     image: kafbat/kafka-ui:latest

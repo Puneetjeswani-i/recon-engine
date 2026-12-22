@@ -62,6 +62,7 @@ public class KafkaConfig {
     @Bean
     DefaultErrorHandler paymentErrorHandler(
             KafkaTemplate<?, ?> template,
+            io.micrometer.core.instrument.MeterRegistry meters,
             @Value("${ledger.kafka.retry.initial-interval}") Duration initialInterval,
             @Value("${ledger.kafka.retry.max-interval}") Duration maxInterval,
             @Value("${ledger.kafka.retry.max-retries}") int maxRetries) {
@@ -75,7 +76,13 @@ public class KafkaConfig {
         backOff.setMultiplier(2.0);
         backOff.setMaxInterval(maxInterval.toMillis());
 
-        var handler = new DefaultErrorHandler(toDeadLetterTopic, backOff);
+        // M11: count every dead letter, so "messages we gave up on" is a graph and can raise an alert
+        var deadLetters = io.micrometer.core.instrument.Counter.builder("kafka.dead.letters")
+                .tag("topic", Topics.PAYMENTS).description("messages sent to the dead-letter topic").register(meters);
+        var handler = new DefaultErrorHandler((record, ex) -> {
+            toDeadLetterTopic.accept(record, ex);
+            deadLetters.increment();
+        }, backOff);
         handler.addNotRetryableExceptions(
                 JacksonException.class,                  // not valid JSON / not a valid event
                 IllegalArgumentException.class,          // event failed its own checks

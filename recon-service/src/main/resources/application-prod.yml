@@ -11,3 +11,10 @@ management:
   endpoint:
     health:
       show-details: never
+
+# M11: one JSON object per log line (with traceId/spanId), so a log collector can search by field
+# and jump from a log line to its trace. Locally logs stay plain text for humans.
+logging:
+  structured:
+    format:
+      console: logstash
