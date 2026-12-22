@@ -56,11 +56,14 @@ public class ReconRunService {
             throw new IllegalArgumentException("from " + from + " is after to " + to);
         }
         var stopwatch = metrics.start();
+        var phases = new PhaseTimer();          // M12: where does a run spend its time?
         long runId = jdbc.sql("INSERT INTO recon_runs (period_from, period_to, status) VALUES (:f, :t, 'RUNNING') RETURNING id")
                 .param("f", from).param("t", to).query(Long.class).single();
 
         List<InternalTxn> internal = loadInternal(from.minusDays(WINDOW_DAYS), to.plusDays(WINDOW_DAYS));
+        phases.lap("load_internal");
         List<BankLine> bank = loadBank(from.minusDays(WINDOW_DAYS), to.plusDays(WINDOW_DAYS));
+        phases.lap("load_bank");
         Predicate<LocalDate> inPeriod = d -> !d.isBefore(from) && !d.isAfter(to);
 
         List<MapSqlParameterSource> rows = new ArrayList<>();
@@ -76,17 +79,21 @@ public class ReconRunService {
                     .forEach(b -> rows.add(row(runId, "DUPLICATE", rule.name(), null, null, b.lineId(), b.paymentId(), b.type(), b.gross())));
             leftInternal = r.leftoverInternal();
             leftBank = r.leftoverBank();
+            phases.lap("rule_" + rule.name());
         }
         leftInternal.stream().filter(t -> inPeriod.test(t.txnDate()))
                 .forEach(t -> rows.add(row(runId, "UNMATCHED_INTERNAL", null, null, t.entryId(), null, t.paymentId(), t.type(), t.amount())));
         leftBank.stream().filter(b -> inPeriod.test(b.txnDate()))
                 .forEach(b -> rows.add(row(runId, "UNMATCHED_BANK", null, null, null, b.lineId(), b.paymentId(), b.type(), b.gross())));
 
+        phases.lap("collect_results");
         batch.batchUpdate("""
                 INSERT INTO match_results (run_id, outcome, rule, confidence, entry_id, settlement_line_id, payment_id, type, amount)
                 VALUES (:run, :outcome, :rule, :confidence, :entry, :line, :payment, :type, :amount)""",
                 rows.toArray(MapSqlParameterSource[]::new));
-        breaks.syncFromRun(runId, from, to);     // open / keep / auto-resolve the work items, same transaction
+        phases.lap("save_results");
+        breaks.syncFromRun(runId, from, to);
+        phases.lap("sync_breaks");     // open / keep / auto-resolve the work items, same transaction
         jdbc.sql("""
                         UPDATE recon_runs SET status = 'COMPLETED', internal_count = :i, bank_count = :b, finished_at = now()
                         WHERE id = :id""")
@@ -97,11 +104,14 @@ public class ReconRunService {
         java.util.Map<String, Long> byOutcome = rows.stream().collect(java.util.stream.Collectors.groupingBy(
                 r -> (String) r.getValue("outcome"), java.util.stream.Collectors.counting()));
         metrics.runFinished(internalInPeriod, byOutcome.getOrDefault("MATCHED", 0L), byOutcome);
+        phases.lap("finish");
+        metrics.phases(phases.laps());
         metrics.stop(stopwatch);
         // key-values become their own JSON fields in structured logs: searchable as runId=8, not by reading text
         log.atInfo().setMessage("recon run finished").addKeyValue("runId", runId).addKeyValue("from", from)
                 .addKeyValue("to", to).addKeyValue("internal", internalInPeriod)
-                .addKeyValue("matched", byOutcome.getOrDefault("MATCHED", 0L)).log();
+                .addKeyValue("matched", byOutcome.getOrDefault("MATCHED", 0L))
+                .addKeyValue("phasesMs", phases.summaryMs()).log();
         return runId;
     }
 

@@ -46,6 +46,11 @@ public class ReconMetrics {
         sample.stop(runDuration);
     }
 
+    /** M12: one timer per phase of a run (recon.run.phase{phase=load_internal,...}) */
+    public void phases(java.util.Map<String, java.time.Duration> laps) {
+        laps.forEach((phase, d) -> Timer.builder("recon.run.phase").tag("phase", phase).register(registry).record(d));
+    }
+
     public void runFinished(long internalInPeriod, long matched, java.util.Map<String, Long> byOutcome) {
         lastMatchRate.set(internalInPeriod == 0 ? Double.NaN : (double) matched / internalInPeriod);
         // ✍️ 3: add this run's count to the outcome's running total
