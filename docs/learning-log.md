@@ -192,3 +192,24 @@
 - **Decisions:** small local model, classify on demand, varied bank-sim breaks with truth (a, a, a); code gathers
   facts, AI decides, plus a rules baseline; strict TIMING rule plus step-by-step order; anyone who can read a break
   may ask (a); rules first, AI as a second opinion (a); suggestion on demand, nothing saved (a).
+
+## M11 — Observability
+- **Built:** one LGTM container (Grafana, Prometheus, Tempo, Loki); metrics and traces over OTLP from both services;
+  business metrics; one trace per payment across ledger → Kafka → recon; Kafka lag and dead-letter counts; JSON
+  logs; a Grafana dashboard kept in git.
+- **Learned:** three tools for three questions. Metrics answer "how many / how fast over time", tracing answers
+  "what happened to this one payment", and logs answer "what exactly was said".
+- **Learned:** Spring measures HTTP, JVM, DB pool and Kafka by itself. Only I know what a match rate or an open
+  break is, so business metrics are my code: a Counter only goes up, a Gauge is a reading taken now, a Timer is a
+  stopwatch (count + total + max).
+- **Learned:** put the stopwatch where every caller passes (the service), not in one entry point (the controller).
+- **Learned:** a trace crosses services in a header (`traceparent`), but it dies wherever work is handed to another
+  thread later. My outbox did exactly that, so the row now stores the trace id and the poller resumes it.
+- **Learned:** PromQL basics. Average = `rate(sum) / rate(count)`. A counter's growth in a window is `increase()`,
+  never its raw total. A 0..1 gauge times 100 gives a percentage.
+- **Gotcha:** `increase()` needs two samples, so it shows 0 for a counter that jumped right after a restart. The
+  dead-letter panel shows the total since start instead.
+- **Gotcha:** a restarted Docker stopped LGTM, and the traces were silently lost. When there's no data, check the
+  collector before the code.
+- **Decisions:** LGTM all-in-one (c), business metrics first (a), Kafka observation (b), trace id stored in the outbox
+  (b), finish with PromQL blanks by me (c).

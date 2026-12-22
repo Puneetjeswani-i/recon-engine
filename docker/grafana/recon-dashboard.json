@@ -30,7 +30,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "recon_match_rate * ____",
+          "expr": "recon_match_rate * 100",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -99,7 +99,6 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -116,7 +115,8 @@
                 "value": 1000
               }
             ]
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -158,7 +158,6 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -175,7 +174,8 @@
                 "value": 1000
               }
             ]
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -192,8 +192,8 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Dead letters (last hour)",
-      "description": "messages we gave up on; every one needs a person",
+      "title": "Dead letters (since start)",
+      "description": "messages we gave up on since the services started; every one needs a person. (increase() over a window misses a counter's first step, so we show the total)",
       "gridPos": {
         "x": 18,
         "y": 0,
@@ -207,7 +207,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(kafka_dead_letters_total[1h])) or vector(0)",
+          "expr": "sum(kafka_dead_letters_total) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -217,7 +217,6 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -230,7 +229,8 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -262,7 +262,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(recon_run_duration_milliseconds_sum[5m]) / rate(recon_run_duration_milliseconds_____[5m])",
+          "expr": "rate(recon_run_duration_milliseconds_sum[5m]) / rate(recon_run_duration_milliseconds_count[5m])",
           "legendFormat": "avg run",
           "datasource": {
             "type": "prometheus",
@@ -295,7 +295,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (____(recon_results_total{outcome!=\"MATCHED\"}[1m]))",
+          "expr": "sum by (outcome) (increase(recon_results_total{outcome!=\"MATCHED\"}[1m]))",
           "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",

@@ -259,6 +259,19 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 - **Build:** Micrometer metrics (match rate, recon duration, consumer lag, DLQ size),
   Prometheus + Grafana dashboard, OpenTelemetry tracing across ledger → Kafka → recon, structured JSON logs.
 - **Done when:** you can follow one payment's trace across services in the UI.
+- **Done:**
+  - [x] `grafana/otel-lgtm` in docker compose (Grafana :3000, Prometheus, Tempo, Loki in one container); both services
+        send metrics and traces over OTLP (on in the `local` profile, off in tests)
+  - [x] ✍️ business metrics in `ReconMetrics`: run duration (Timer), results by outcome (Counter), match rate and open
+        breaks (Gauges), tested in `ReconRunTest`
+  - [x] one payment = one trace: Kafka observation on sender and listener; the outbox stores the W3C `traceparent` and
+        the poller resumes it (`TraceCarrierTest`). Seen in Tempo: ledger → Kafka → recon, 2 services, 3 spans
+  - [x] Kafka consumer lag (from the client) and a dead-letter counter in both services (tested)
+  - [x] JSON logs in `prod` with `traceId`/`spanId` and key-value fields (`runId`, `matched`)
+  - [x] ✍️ Grafana dashboard as code (`docker/grafana/recon-dashboard.json`, PromQL blanks by me): match rate, open
+        breaks, lag, dead letters, average run time, unmatched per minute
+  - [ ] open: ship logs to Loki (needs a log collector, M13) and alert rules
+  - [x] learning-log entry written
 
 ### M12. Performance
 - **Build:** generate 1M transactions; time a full recon; profile; fix (batch inserts, indexes,
