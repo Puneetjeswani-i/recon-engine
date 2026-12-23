@@ -1,5 +1,11 @@
 # Settings shared by every profile. Profile files (application-<profile>.yml) override these.
 spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        # M12: the Postgres driver sends a JDBC batch as one statement per row unless told otherwise. This packs
+        # up to 128 rows into each INSERT … VALUES (…),(…). Before: 2M result rows took 73 s.
+        reWriteBatchedInserts: true
   application:
     name: recon-service
   ai:
