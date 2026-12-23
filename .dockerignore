@@ -1,0 +1,9 @@
+# Only what the Maven build needs goes into the image build context.
+**/target
+**/node_modules
+ops-dashboard
+load
+docs
+.git
+.idea
+*.log
