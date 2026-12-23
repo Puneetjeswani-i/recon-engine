@@ -64,3 +64,29 @@ not a faster way to write them.
 | bank file import | 106 s | **~46 s (2.3×)** |
 
 The win came from one driver setting. Matching itself was never the problem (~5%).
+
+## Load test: the posting API (k6)
+
+`load/post-entries.js` (k6, Docker image `grafana/k6`): each request posts one card capture, crediting one of 50
+merchants (a realistic spread), and always touching the 3 shared accounts every real payment touches: bank clearing,
+`pg_fees`, `gst_payable`. Ledger on this machine (4 CPUs), Postgres in docker compose, idempotency on.
+
+| Virtual users | Throughput | avg | p95 | p99 | errors |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 450/s | 9 ms | 18 ms | 28 ms | 0 |
+| 10 | 509/s | 15 ms | 42 ms | 68 ms | 0 |
+| **50 (main run, 75 s)** | **440/s** | **102 ms** | **178 ms** | **246 ms** | **0 of 33,061** |
+| 100 | 521/s | 151 ms | 255 ms | 339 ms | 0 |
+| 50, all on ONE merchant ("worst case") | 461/s | 90 ms | 160 ms | 210 ms | 0 |
+
+SLO thresholds in the script (p95 < 500 ms, p99 < 1 s, < 1% errors): all passed.
+After the runs: 0 unbalanced entries, and every account's balance snapshot equals the sum of its postings.
+
+**Reading it.** Throughput stays at ~450–520/s whatever the number of users; only waiting grows (Little's law:
+users = throughput × latency, 50 ≈ 470/s × 0.10 s). That is a queue: every payment updates the same 3 platform rows
+(`pg_fees` etc.), and the atomic balance update from M2 lets only one transaction hold each row at a time. It's also why
+the "one merchant" worst case is no worse: the requests were already lined up on the shared rows.
+
+**Next lever (not built):** split a hot balance into N sub-rows (pick one at random, sum them on read), or update the
+platform accounts' balances asynchronously from the postings. Either trades read simplicity for write throughput;
+~500 payments/s (~43M a day) is plenty for this project.

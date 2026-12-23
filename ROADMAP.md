@@ -277,6 +277,14 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 - **Build:** generate 1M transactions; time a full recon; profile; fix (batch inserts, indexes,
   partitioning by date, chunk size). k6 or Gatling load test on the posting API.
 - **Done when:** you have before/after numbers written in `docs/performance.md`.
+- **Done:**
+  - [x] 1M-transaction harness (`ReconPerformance`, opt-in) and phase timings in every recon run (logs + metrics)
+  - [x] baseline: recon 82 s, 89% writing 2M result rows; my guess (saving results) was right
+  - [x] fix 1: `reWriteBatchedInserts`: recon 82 s → ~35 s, bank import 106 s → ~46 s
+  - [x] fix 2 tried (COPY): ~15%, inside the noise; reverted and the reason recorded
+  - [x] k6 load test on `POST /entries`: ~450–520 payments/s, p95 178 ms at 50 users, 0 errors, books still
+        balance; the ceiling is the queue on shared hot rows
+  - [x] learning-log entry written
 
 ### M13. Kubernetes & CI/CD
 - **Build:** Dockerfiles (multi-stage), Helm chart, run on minikube/k3d; GitHub Actions:

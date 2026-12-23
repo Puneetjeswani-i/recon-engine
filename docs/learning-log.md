@@ -213,3 +213,21 @@
   collector before the code.
 - **Decisions:** LGTM all-in-one (c), business metrics first (a), Kafka observation (b), trace id stored in the outbox
   (b), finish with PromQL blanks by me (c).
+
+## M12 — Performance
+- **Built:** a 1M-transaction harness, phase timings in every recon run, one fix (and one reverted try), and a k6
+  load test on the posting API. Numbers in `docs/performance.md`.
+- **Result:** recon on 1M transactions went 82 s → ~35 s; the posting API handles ~500 payments/s with 0 errors.
+- **Learned:** measure, fix the biggest cost, measure again. Matching (the clever code) was 5% of the time; writing 2M
+  rows was 89%. The bottleneck is usually I/O, not the algorithm.
+- **Learned:** a JDBC "batch" can still be one statement per row. One driver setting (`reWriteBatchedInserts`) packed
+  them 128 at a time: 2.4× faster, no code change.
+- **Learned:** after a fix the bottleneck moves. COPY only gave ~15% because Postgres's own per-row work (WAL, index,
+  foreign keys) was now the limit. Keep an optimisation only if the measured gain beats the noise and is worth the code;
+  otherwise revert it and write down why.
+- **Learned:** know your noise. An unchanged step varied ~30% between runs, so a 15% "gain" proves nothing.
+- **Learned:** a load test reads like a queue. Flat throughput while latency grows with users (Little's law:
+  users = throughput × latency) means requests wait in line, here for the shared hot rows every payment updates.
+- **Learned:** p95/p99 matter more than the average: they're what the unluckiest customers feel.
+- **Decisions:** bulk-load recon + a separate pipeline test (c); phase timings then profiler (c); first fix the driver
+  setting (a); revert COPY; k6 with a realistic mix (1a 2b).
