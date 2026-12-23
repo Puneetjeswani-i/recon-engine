@@ -37,3 +37,30 @@ one `INSERT … VALUES (…),(…)`. No Java change (`spring.datasource.hikari.d
 
 Noise check: the untouched COPY step moved 17.3 s → 11.1 s between the two runs, so this machine varies by up to
 ~30%. A 2.5× change is well outside that. save_results is still ~83% of the run.
+
+## Fix 2 tried: COPY for the results, then reverted
+
+We streamed the 2M result rows with Postgres `COPY` instead of batched INSERTs.
+
+| | Fix 1 | With COPY |
+|---|---:|---:|
+| save_results (2M rows) | 27.7–29.9 s | 23.6–26.0 s |
+| recon run | 33.7–35.7 s | 29.7–33.1 s |
+
+About 15%, inside this machine's ~30% noise. **Why so little:** the harness's own COPY writes 1M rows in ~12 s, so
+~24 s for 2M is simply how fast this Postgres writes rows (WAL, the `(run_id, outcome)` index, foreign-key checks).
+Fix 1 already removed the round trips; the rest is real per-row work that a faster way of sending can't remove.
+
+**Reverted:** the gain isn't proven, and it cost ~70 lines of hand-made CSV (quotes, commas, NULL vs empty) plus the
+Postgres driver as a compile dependency. Rule: keep an optimisation only when its measured gain is clearly bigger than
+the noise and worth the complexity. The real next lever, if ever needed, is to write fewer rows (a design change),
+not a faster way to write them.
+
+## Result
+
+| 1M transactions | Before | After |
+|---|---:|---:|
+| recon run | 82 s | **~35 s (2.4×)** |
+| bank file import | 106 s | **~46 s (2.3×)** |
+
+The win came from one driver setting. Matching itself was never the problem (~5%).
