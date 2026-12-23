@@ -98,7 +98,7 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
+            <!-- compile, not runtime: MatchResultCopier uses the driver's COPY API (M12) -->
         </dependency>
 
         <!-- Tests run against a real PostgreSQL in a throwaway container, not H2. -->

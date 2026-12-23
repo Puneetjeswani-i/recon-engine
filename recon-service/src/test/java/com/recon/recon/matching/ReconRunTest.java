@@ -141,6 +141,43 @@ class ReconRunTest {
     }
 
     @Test
+    void oddTextSurvivesTheCopyExactly() {
+        LocalDate day = freshDay();
+        long f = file("COMPLETED");
+        String odd = "pay_\"odd,id\"";                         // a quote and a comma inside the CSV field
+        ours(odd, "CAPTURE", 100_000, day);
+        theirs(f, odd, "SALE", 100_000, day);
+        ours("pay_e", "CAPTURE", 5_000, day);                   // never paid: rule and confidence are NULL
+
+        long run = runs.run(day, day);
+
+        assertThat(results(run)).containsExactly("MATCHED:" + odd + ":SALE:100000", "UNMATCHED_INTERNAL:pay_e:SALE:5000");
+        assertThat(jdbc.sql("""
+                        SELECT count(*) FROM match_results
+                        WHERE run_id = :r AND outcome = 'UNMATCHED_INTERNAL' AND rule IS NULL AND confidence IS NULL
+                          AND settlement_line_id IS NULL""")
+                .param("r", run).query(Long.class).single()).isEqualTo(1);          // NULL, not "" or 0
+    }
+
+    @Autowired
+    org.springframework.transaction.PlatformTransactionManager transactions;
+
+    @Test
+    void copiedResultsRollBackWithTheRun() {
+        LocalDate day = freshDay();
+        ours("pay_rb", "CAPTURE", 1_000, day);
+        long before = jdbc.sql("SELECT count(*) FROM match_results").query(Long.class).single();
+
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        tx.executeWithoutResult(status -> {
+            runs.run(day, day);                                  // joins this transaction, COPY included
+            status.setRollbackOnly();
+        });
+
+        assertThat(jdbc.sql("SELECT count(*) FROM match_results").query(Long.class).single()).isEqualTo(before);
+    }
+
+    @Test
     void matchedRowsPointAtBothSides() {
         LocalDate day = freshDay();
         long f = file("COMPLETED");

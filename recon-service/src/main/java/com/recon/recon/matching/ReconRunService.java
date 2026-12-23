@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,17 +34,17 @@ public class ReconRunService {
     public static final int WINDOW_DAYS = 1;
 
     private final JdbcClient jdbc;
-    private final NamedParameterJdbcTemplate batch;
     private final List<MatchRule> rules;
 
     private final com.recon.recon.breaks.BreakService breaks;
     private final ReconMetrics metrics;
+    private final MatchResultCopier copier;
 
-    public ReconRunService(JdbcClient jdbc, NamedParameterJdbcTemplate batch, com.recon.recon.breaks.BreakService breaks,
-                           ReconMetrics metrics) {
+    public ReconRunService(JdbcClient jdbc, com.recon.recon.breaks.BreakService breaks,
+                           ReconMetrics metrics, MatchResultCopier copier) {
         this.jdbc = jdbc;
+        this.copier = copier;
         this.metrics = metrics;
-        this.batch = batch;
         this.breaks = breaks;
         this.rules = List.of(new ExactMatchRule(), new AmountDateRule(), new PayoutRule());   // strictest first
     }
@@ -87,10 +86,7 @@ public class ReconRunService {
                 .forEach(b -> rows.add(row(runId, "UNMATCHED_BANK", null, null, null, b.lineId(), b.paymentId(), b.type(), b.gross())));
 
         phases.lap("collect_results");
-        batch.batchUpdate("""
-                INSERT INTO match_results (run_id, outcome, rule, confidence, entry_id, settlement_line_id, payment_id, type, amount)
-                VALUES (:run, :outcome, :rule, :confidence, :entry, :line, :payment, :type, :amount)""",
-                rows.toArray(MapSqlParameterSource[]::new));
+        copier.copy(rows);                       // M12: COPY, not 2M INSERTs (see MatchResultCopier)
         phases.lap("save_results");
         breaks.syncFromRun(runId, from, to);
         phases.lap("sync_breaks");     // open / keep / auto-resolve the work items, same transaction
