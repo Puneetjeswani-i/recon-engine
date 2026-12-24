@@ -1,4 +1,4 @@
-# Revision notes: recon-engine, M0–M11
+# Revision notes: recon-engine, M0–M14
 
 Short notes to revise from. For each milestone: **what we built**, **the ideas to remember**, and **one
 interview question** with a short answer. The details are in `learning-log.md`.
@@ -195,11 +195,6 @@ payments (Kafka) → LEDGER (double-entry) → outbox → Kafka → RECON ← ba
 
 ---
 
-## Still to come
-- **M12 Performance:** 1M transactions, profile, fix, before/after numbers.
-- **M13 Kubernetes & CI/CD:** Docker images, Helm, GitHub Actions.
-- **M14 Ship it:** README, architecture diagram, demo.
-
 ## M12 — Performance
 - **What:** measured recon on 1M transactions, found the slow part, fixed it, and load-tested the posting API.
 - **Key idea:** measure first. Matching was 5% of the time; saving 2M result rows was 89%.
@@ -215,3 +210,7 @@ payments (Kafka) → LEDGER (double-entry) → outbox → Kafka → RECON ← ba
 - **Kubernetes:** Deployment = "keep N copies running"; Service = a stable address; Secret = passwords.
 - **Probes:** liveness → restart (app-only); readiness → stop traffic (includes the DB).
 - **CI:** tests → dashboard → images → kind cluster → helm install → smoke test → kill a pod, see it come back.
+
+## M14 — Ship it
+- **What:** README, one-command run in containers, demo data script and demo GIF.
+- **Remember:** test the setup steps on an EMPTY database. My own data was hiding a broken upload folder.

@@ -1,6 +1,10 @@
 # Local infrastructure for development. The Spring services run on your machine (mvn spring-boot:run)
 # and connect to these containers on localhost.
 #
+# M14, everything in containers (no JDK or Node needed):
+#   docker compose --profile app up -d --build      then open http://localhost:8080  (alice / alice-password)
+#   ./scripts/demo-data.sh                          one day of demo payments, a bank file and a recon run
+#
 #   docker compose up -d      start everything
 #   docker compose ps         check health
 #   docker compose down       stop (data kept in volumes)
@@ -110,6 +114,72 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # ── M14: the app itself, only with --profile app ────────────────────────────────────────────────────────────
+  ledger:
+    profiles: [app]
+    build: &service-build
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        MODULE: ledger-service
+        MAVEN_OPTS: ${BUILD_MAVEN_OPTS:-}        # only behind an HTTPS-inspecting proxy
+      network: ${BUILD_NETWORK:-default}
+      secrets: [ca]
+    image: ledger-service:local
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    environment: &service-env
+      SPRING_PROFILES_ACTIVE: local          # demo users and a dev JWT secret: NOT for production
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ledger
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      OTLP_URL: http://lgtm:4318
+    ports: ["8081:8081"]
+
+  recon:
+    profiles: [app]
+    build:
+      <<: *service-build
+      args:
+        MODULE: recon-service
+        MAVEN_OPTS: ${BUILD_MAVEN_OPTS:-}
+    image: recon-service:local
+    depends_on:
+      ledger: { condition: service_started }
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recon
+      LEDGER_URL: http://ledger:8081
+      SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
+    ports: ["8082:8082"]
+
+  dashboard:
+    profiles: [app]
+    build:
+      context: ops-dashboard
+      network: ${BUILD_NETWORK:-default}
+      secrets: [ca]
+    image: ops-dashboard:local
+    depends_on: [recon]
+    ports: ["8080:80"]
+
+  # Demo traffic, started by scripts/demo-data.sh
+  simulator:
+    profiles: [demo]
+    build:
+      <<: *service-build
+      args:
+        MODULE: simulator
+        MAVEN_OPTS: ${BUILD_MAVEN_OPTS:-}
+    image: simulator:local
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      LEDGER_DB_URL: jdbc:postgresql://postgres:5432/ledger
+
+secrets:
+  ca:
+    file: ${BUILD_CA:-/dev/null}     # a proxy CA certificate if you are behind one; empty otherwise
 
 volumes:
   lgtmdata:

@@ -144,8 +144,8 @@ export function getBreak(session: Session, id: string): Promise<BreakDetail> {
   return apiFetch(session, `/breaks/${id}`)
 }
 
-/** Assigns to a user, or unassigns with null. */
-export function assignBreak(session: Session, id: string, assigneeId: number | null): Promise<Break> {
+/** Assigns to a user. There is no unassign: the backend reads a missing id as "the caller takes it". */
+export function assignBreak(session: Session, id: string, assigneeId: number): Promise<Break> {
   return apiFetch(session, `/breaks/${id}/assign`, { method: 'POST', body: JSON.stringify({ assigneeId }) })
 }
 

@@ -11,7 +11,7 @@ ARG MAVEN_OPTS=""
 # Unused in CI; needed only where HTTPS is inspected by a proxy. keytool imports one certificate per file, so a
 # bundle is split first.
 RUN --mount=type=secret,id=ca,required=false \
-    if [ -f /run/secrets/ca ]; then \
+    if [ -s /run/secrets/ca ]; then \
       cp /run/secrets/ca /usr/local/share/ca-certificates/build-ca.crt && update-ca-certificates >/dev/null && \
       csplit -s -z -f /tmp/ca- /run/secrets/ca '/-----BEGIN CERTIFICATE-----/' '{*}' && \
       for c in /tmp/ca-*; do keytool -importcert -noprompt -cacerts -storepass changeit -alias "$(basename $c)" -file "$c" >/dev/null; done; \
@@ -28,6 +28,8 @@ RUN --mount=type=cache,target=/root/.m2 \
 FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 app
 WORKDIR /app
+# The only folder the app may write to: recon keeps uploaded settlement files in ./data (Helm mounts /data instead).
+RUN install -d -o app /app/data
 # Layers from least to most often changed: a code change only rebuilds the last, small layer.
 COPY --from=build /layers/dependencies/ ./
 COPY --from=build /layers/spring-boot-loader/ ./

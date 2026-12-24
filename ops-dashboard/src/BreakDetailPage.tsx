@@ -28,7 +28,7 @@ export default function BreakDetailPage() {
   }
 
   const assign = useMutation({
-    mutationFn: (assigneeId: number | null) => assignBreak(session, id!, assigneeId),
+    mutationFn: (assigneeId: number) => assignBreak(session, id!, assigneeId),
     onSuccess: refresh,
   })
 
@@ -90,9 +90,6 @@ export default function BreakDetailPage() {
           Assigned to: <strong>{b.assigneeId === null ? 'nobody' : b.assigneeId === session.userId ? 'me' : `user ${b.assigneeId}`}</strong>
           {active && worksBreaks && b.assigneeId !== session.userId && (
             <button className="small" disabled={assign.isPending} onClick={() => assign.mutate(session.userId)}>Assign to me</button>
-          )}
-          {active && worksBreaks && b.assigneeId === session.userId && (
-            <button className="small secondary" disabled={assign.isPending} onClick={() => assign.mutate(null)}>Unassign</button>
           )}
         </p>
         {assign.isError && <p className="error">{assign.error.message}</p>}

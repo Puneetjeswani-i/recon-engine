@@ -302,6 +302,11 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 ### M14. Ship it
 - README with architecture diagram, setup in 3 commands, demo GIF/video, ADRs, performance numbers.
 - Write 3 resume bullets using *your measured numbers*.
+- **Done:**
+  - [x] README: what and why first, measured numbers, Mermaid diagram, design decisions, known limits
+  - [x] the whole app in containers with one command, plus `scripts/demo-data.sh` for a realistic day of data
+  - [x] demo GIF of the full flow: run → break → propose (Alice) → approve (Bob)
+  - [x] 3 resume bullets with the measured numbers
 
 ---
 

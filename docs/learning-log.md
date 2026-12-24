@@ -249,3 +249,12 @@
   secret, never baked into an image. `keytool` imports only the first certificate of a bundle.
 - **Decisions:** multi-stage Dockerfile (1a), kind (2a), readiness includes the DB (1b), Postgres and Kafka outside
   the cluster (2b).
+
+## M14 — Ship it
+- **Built:** the README, the whole app in containers with one command, a demo-data script, and a demo GIF.
+- **Learned:** a README is read in 30 seconds: what it does and why it's hard, then the numbers, then setup.
+- **Learned:** test "clone and run" on an EMPTY database. It found that a non-root container couldn't write uploaded
+  files; my old data and the Helm setup had hidden it.
+- **Learned:** using the app as a user finds bugs that tests don't: "Unassign" quietly assigned the break to me, because
+  the backend reads a missing id as "I'll take it". Removed the button.
+- **Decisions:** Mermaid (1a), screenshots plus a GIF (2a), everything in containers (3b), what and why first (4b).
