@@ -32,6 +32,7 @@ services:
     image: apache/kafka:4.1.1
     ports:
       - "9092:9092"
+      - "9094:9094"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -39,9 +40,11 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       # Two listeners: EXTERNAL for apps on your machine (localhost:9092),
       # INTERNAL for other containers such as Kafka UI (kafka:29092).
-      KAFKA_LISTENERS: EXTERNAL://:9092,INTERNAL://:29092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9092,INTERNAL://kafka:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      # M13: a third listener, K8S, for pods in the kind cluster: they reach this machine at its IP on the kind
+      # network (KAFKA_K8S_HOST), not at localhost.
+      KAFKA_LISTENERS: EXTERNAL://:9092,INTERNAL://:29092,CONTROLLER://:9093,K8S://:9094
+      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9092,INTERNAL://kafka:29092,K8S://${KAFKA_K8S_HOST:-localhost}:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,K8S:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       # Single broker, so internal topics can't be replicated more than once.
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1

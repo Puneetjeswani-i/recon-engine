@@ -1,0 +1,75 @@
+{{- /* One Deployment + Service per app. The loop keeps ledger and recon identical except for what differs. */ -}}
+{{- $root := . -}}
+{{- $host := required "infra.host is required" .Values.infra.host -}}
+{{- range $key, $svc := .Values.services }}
+{{- $name := printf "%s-%s" $root.Release.Name $key }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: { app: {{ $name }} }
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels: { app: {{ $name }} }
+  template:
+    metadata:
+      labels: { app: {{ $name }} }
+    spec:
+      securityContext: { runAsNonRoot: true }
+      containers:
+        - name: app
+          image: "{{ $svc.image }}:{{ $root.Values.image.tag }}"
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          ports: [ { containerPort: {{ $svc.port }} } ]
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: prod }
+            - { name: DB_URL, value: "jdbc:postgresql://{{ $host }}:5432/{{ $svc.db.name }}" }
+            - { name: DB_USERNAME, value: {{ $svc.db.user | quote }} }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $root.Release.Name }}-secrets, key: {{ $key }}-db-password } }
+            - { name: KAFKA_BOOTSTRAP_SERVERS, value: "{{ $host }}:{{ $root.Values.infra.kafkaPort }}" }
+            {{- if eq $key "recon" }}
+            - { name: LEDGER_URL, value: "http://{{ $root.Release.Name }}-ledger:{{ $root.Values.services.ledger.port }}" }
+            - name: RECON_JWT_SECRET
+              valueFrom: { secretKeyRef: { name: {{ $root.Release.Name }}-secrets, key: jwt-secret } }
+            - { name: RECON_SETTLEMENT_STORAGE_DIR, value: /data/settlement-files }
+            {{- end }}
+          # Spring Boot starts slowly: give it up to 2 minutes before liveness counts.
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: {{ $svc.port }} }
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:            # failing → RESTART (only "the app itself is stuck")
+            httpGet: { path: /actuator/health/liveness, port: {{ $svc.port }} }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:           # failing → no traffic, no restart (includes the DB, choice 1b)
+            httpGet: { path: /actuator/health/readiness, port: {{ $svc.port }} }
+            periodSeconds: 5
+            failureThreshold: 2
+          resources: {{- toYaml $root.Values.resources | nindent 12 }}
+          {{- if eq $key "recon" }}
+          volumeMounts: [ { name: data, mountPath: /data } ]
+          {{- end }}
+      {{- if eq $key "recon" }}
+      # Uploaded settlement files. emptyDir is deleted with the pod: fine for kind, a real cluster needs a
+      # PersistentVolumeClaim (or object storage) so a restarted import can still find its file.
+      volumes: [ { name: data, emptyDir: {} } ]
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  type: {{ if $svc.nodePort }}NodePort{{ else }}ClusterIP{{ end }}
+  selector: { app: {{ $name }} }
+  ports:
+    - port: {{ $svc.port }}
+      targetPort: {{ $svc.port }}
+      {{- if $svc.nodePort }}
+      nodePort: {{ $svc.nodePort }}
+      {{- end }}
+{{- end }}

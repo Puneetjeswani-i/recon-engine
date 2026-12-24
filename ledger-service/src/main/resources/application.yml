@@ -42,6 +42,16 @@ server:
   port: 8081
 
 management:
+  # M13: Kubernetes probes. liveness = "am I stuck?" (failing it RESTARTS the pod), so it checks nothing outside the
+  # app. readiness = "can I take traffic?" (failing it only stops traffic), so it includes the database: a DB outage
+  # must not trigger a restart loop.
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
   endpoints:
     web:
       exposure:
@@ -64,7 +74,3 @@ management:
       export:
         otlp:
           endpoint: ${OTLP_URL:http://localhost:4318}/v1/traces
-  endpoint:
-    health:
-      probes:
-        enabled: true   # adds /actuator/health/liveness and /readiness (used by Kubernetes in M13)

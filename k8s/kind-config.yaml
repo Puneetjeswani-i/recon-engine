@@ -1,0 +1,15 @@
+# M13: the local Kubernetes cluster.   kind create cluster --name recon --config k8s/kind-config.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    # Port 30082 on this machine → the recon Service's NodePort, so the API is reachable at localhost:30082.
+    extraPortMappings:
+      - containerPort: 30082
+        hostPort: 30082
+    kubeadmConfigPatches:
+      # Only for hosts still on cgroup v1 (older Linux / some sandboxes): newer kubelets refuse them by default.
+      # Harmless on cgroup v2.
+      - |
+        kind: KubeletConfiguration
+        failCgroupV1: false

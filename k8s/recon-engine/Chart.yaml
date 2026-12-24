@@ -1,0 +1,6 @@
+apiVersion: v2
+name: recon-engine
+description: Ledger and reconciliation services (M13). Postgres and Kafka run outside the cluster.
+type: application
+version: 0.1.0
+appVersion: "0.0.1"

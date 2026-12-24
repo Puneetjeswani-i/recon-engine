@@ -1,0 +1,32 @@
+# Defaults. Override per environment:  helm install recon k8s/recon-engine -f my-values.yaml --set ...
+image:
+  tag: dev
+  pullPolicy: IfNotPresent      # kind: images are loaded into the node with `kind load`, never pulled
+
+# Where Postgres and Kafka are (outside the cluster, choice 2b). Must be set at install time.
+infra:
+  host: ""                      # e.g. the docker gateway IP of the kind network
+  kafkaPort: 9094
+
+services:
+  ledger:
+    image: ledger-service
+    port: 8081
+    replicas: 1
+    db: { name: ledger, user: ledger }
+  recon:
+    image: recon-service
+    port: 8082
+    replicas: 1
+    nodePort: 30082             # reachable on the host at localhost:30082 (see k8s/kind-config.yaml)
+    db: { name: recon, user: recon }
+
+# Secrets are NEVER given defaults here; pass them with --set or a values file that is not committed.
+secrets:
+  ledgerDbPassword: ""
+  reconDbPassword: ""
+  jwtSecret: ""
+
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits:   { memory: 768Mi }
