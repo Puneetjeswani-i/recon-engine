@@ -69,7 +69,8 @@ jobs:
             --set secrets.jwtSecret=$(openssl rand -hex 32)
       - name: Smoke test
         run: |
-          curl -fsS localhost:30082/actuator/health/readiness
+          # a pod can be Ready a few seconds before the NodePort route to it exists: retry for up to ~60 s
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 3 localhost:30082/actuator/health/readiness
           # no token → 401: the app is up AND security is on
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:30082/breaks)" = 401
       - name: Self-healing (quiz 3b) - kill the recon pod; the Deployment must replace it
@@ -78,7 +79,7 @@ jobs:
           sleep 5
           kubectl wait --for=condition=available deployment/recon-recon --timeout=180s
           kubectl get pods
-          curl -fsS localhost:30082/actuator/health/readiness
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 3 localhost:30082/actuator/health/readiness
       - if: failure()
         name: Why did it fail?
         run: |
