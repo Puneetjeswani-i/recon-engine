@@ -9,7 +9,7 @@ and the bank's file is late, duplicated or unreadable.
 | | Measured result |
 |---|---|
 | Reconcile **1,000,000** transactions | **82 s → ~35 s** (2.4×), after finding that 89% of the time was database writes |
-| Posting API under load (k6) | **~450–520 payments/s**, p95 178 ms at 50 users, **0 errors**, books still balanced |
+| Posting API under load (k6) | **~440–520 payments/s**, p95 178 ms at 50 users, **0 errors**, books still balanced |
 | Break classifier, 200 labelled breaks | plain rules **98%**, local LLM **78.5%**, so the AI only gives a second opinion |
 
 Measured on one 4-CPU machine: [performance](docs/performance.md) · [AI evaluation](docs/eval/README.md).
@@ -75,6 +75,8 @@ Kubernetes cluster, and kills a pod to check that it recovers.
   ([details](docs/performance.md)).
 - Runs in Docker and in CI's Kubernetes cluster; it has not been deployed to a cloud. The payments and bank files are
   simulated.
+- `ledger-service` has no login of its own; it relies on being reachable only from inside the network. The next step
+  would be a service token between recon and the ledger.
 - Only one bank format (HDFC-style CSV) and only INR.
 
 ## Layout
