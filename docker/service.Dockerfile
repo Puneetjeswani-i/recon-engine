@@ -33,7 +33,8 @@ COPY --from=build /layers/dependencies/ ./
 COPY --from=build /layers/spring-boot-loader/ ./
 COPY --from=build /layers/snapshot-dependencies/ ./
 COPY --from=build /layers/application/ ./
-USER app
+# A numeric user: Kubernetes runAsNonRoot can only verify a number is not 0 (root), not a name.
+USER 10001
 # Use up to 75% of the container's memory limit for the heap (the JVM reads the cgroup limit).
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
