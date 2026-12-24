@@ -290,6 +290,14 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 - **Build:** Dockerfiles (multi-stage), Helm chart, run on minikube/k3d; GitHub Actions:
   build → test (Testcontainers) → image build.
 - **Done when:** a push to `main` runs the full pipeline green.
+- **Done:**
+  - [x] one multi-stage `docker/service.Dockerfile` for both services: layered jar, JRE only, numeric non-root user
+  - [x] probes: liveness (restart) checks only the app; readiness (traffic) includes the DB, so a DB outage pauses
+        traffic instead of causing a restart loop (verified: DB down → liveness 200, readiness 503)
+  - [x] Helm chart `k8s/recon-engine` (Deployment + Service per app, Secret with required values, no defaults)
+  - [x] GitHub Actions: tests → dashboard lint/build → build images → kind → helm install → smoke test → kill a
+        pod and watch Kubernetes replace it; green on `main`
+  - [ ] later: images pushed to a registry (ghcr.io), Loki log shipping and alerts (M11 leftovers)
 
 ### M14. Ship it
 - README with architecture diagram, setup in 3 commands, demo GIF/video, ADRs, performance numbers.

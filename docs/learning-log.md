@@ -231,3 +231,21 @@
 - **Learned:** p95/p99 matter more than the average: they're what the unluckiest customers feel.
 - **Decisions:** bulk-load recon + a separate pipeline test (c); phase timings then profiler (c); first fix the driver
   setting (a); revert COPY; k6 with a realistic mix (1a 2b).
+
+## M13 — Kubernetes & CI/CD
+- **Built:** a multi-stage Dockerfile, a Helm chart, a kind cluster config, and a GitHub Actions pipeline that tests
+  everything, deploys it into a throwaway Kubernetes cluster, and proves it heals itself.
+- **Learned:** multi-stage builds keep the JDK and Maven out of the image; layers put rarely-changing libraries first
+  so a code change only rebuilds a small layer.
+- **Learned:** Kubernetes is declarative. I say "1 copy"; the Deployment keeps making it true (CI kills the pod
+  and waits for the replacement).
+- **Learned:** liveness ≠ readiness. Liveness failing restarts the pod, so it must not depend on the database;
+  readiness failing only stops traffic. Wrong choice = a DB blip restarts every pod at once.
+- **Learned:** `runAsNonRoot` needs a NUMERIC user: Kubernetes can't verify that a name isn't root. The pod refused
+  to start until `USER app` became `USER 10001`.
+- **Learned:** "ready" isn't "reachable" yet: the first smoke test hit the NodePort before its route existed.
+  Retry briefly instead of sleeping a fixed time.
+- **Learned:** secrets never get defaults in the chart (`required`), and the CA for this sandbox's proxy is a build
+  secret, never baked into an image. `keytool` imports only the first certificate of a bundle.
+- **Decisions:** multi-stage Dockerfile (1a), kind (2a), readiness includes the DB (1b), Postgres and Kafka outside
+  the cluster (2b).
