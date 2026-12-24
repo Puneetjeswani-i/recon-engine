@@ -310,7 +310,7 @@ Tick boxes as you go. Never start a milestone until the previous one's "Done whe
 
 ---
 
-## Phase 6: Connect the payment gateway (6 days + 1 spare)
+## Phase 6: Connect the payment gateway (3 milestones, about 5 days)
 Goal: a payment captured in [razorpay-microservices](https://github.com/Puneetjeswani-i/razorpay-microservices)
 appears in the ledger by itself, and is checked against the bank.
 
@@ -318,49 +318,34 @@ appears in the ledger by itself, and is checked against the bank.
 gateway (moves money) → Kafka payments.events → gateway-adapter → Kafka payments → ledger → recon
 ```
 
-### M15. Events you can trust (day 1, gateway repo)
-- **Why:** the ledger ignores repeated events by their id, but the gateway's messages have no id, time or version.
-  Also, its outbox gives up after 3 failed tries (~15 s), so a short Kafka outage loses a payment from the books.
-- **Build:** `eventId` (the outbox row's id), `occurredAt` and `version` in every message. A failed send is retried
-  until it works, and later events of the same merchant wait behind it, so a refund can't overtake its payment.
-- **Learn:** event contracts, backward-compatible changes, ordering in an outbox.
-- **Done when:** a test sends one event twice with the same id; a test with Kafka down for a while loses nothing and
-  keeps the order; the gateway's own webhooks still work.
+### M15. Connect them (days 1–2)
+- **Why:** the ledger ignores repeated events by their id, but the gateway's messages have no id, time or version,
+  and use a different format. Its outbox also gives up after 3 failed tries (~15 s), so a short Kafka outage loses a
+  payment from the books.
+- **Build:**
+  1. Gateway: `eventId`, `occurredAt` and `version` in every message; failed sends are retried until they work, and
+     later events of the same merchant wait behind them.
+  2. New module `gateway-adapter`: `CAPTURED` → `PaymentCaptured`, `REFUNDED` → `RefundProcessed`, the rest ignored,
+     unreadable messages to a DLT.
+  3. A fee setting for gateway merchants (2% + 18% GST); fix the port clashes (5432, 6379, 8080).
+- **Learn:** event contracts, ordering in an outbox, anti-corruption layer.
+- **Done when:** a payment and a refund made through the gateway's API show up as the right ledger entries; sending an
+  event twice or stopping Kafka for a while loses and doubles nothing.
 
-### M16. The adapter (day 2)
-- **Why:** the two systems speak different languages. A translator in the middle means neither has to know the other.
-- **Build:** new module `gateway-adapter`: `CAPTURED` → `PaymentCaptured`, `REFUNDED` → `RefundProcessed`, all other
-  statuses ignored. Keeps the event id, uses `pay_<uuid>` as the Kafka key, sends unreadable messages to a DLT.
-- **Learn:** anti-corruption layer, consume-transform-produce, why the same id must travel all the way.
-- **Done when:** tests on real Kafka cover each status, a duplicate, a bad message, and a crash between read and send.
-
-### M17. Merchants, fees and the first real payment (day 3)
-- **Why:** the ledger refuses a merchant with no fee setting, and gateway merchants are new to it.
-- **Build:** a fee setting for gateway merchants (2% + 18% GST, as the gateway charges). Fix the port clashes
-  (5432, 6379, 8080) so both systems run on one machine.
-- **Learn:** failing safely vs a default, running two systems together.
-- **Done when:** one payment and one refund made through the gateway's API show up as the right ledger entries.
-
-### M18. Paying the merchant (day 4)
+### M16. Pay the merchant (day 3)
 - **Why:** the gateway pays merchants, but the ledger never hears of it, so "owed to merchant" only grows.
-- **Build:** the settlement event carries gross, fee and GST; a new payout entry reduces what we owe the merchant.
-  The gateway rounds the fee once per batch and the ledger once per payment, so decide where the odd paise go.
+- **Build:** the settlement event carries gross, fee and GST; a payout entry reduces what we owe the merchant. The
+  gateway rounds the fee once per batch and the ledger once per payment, so decide where the odd paise go.
 - **Learn:** payout accounting, rounding differences, adding an event type safely.
 - **Done when:** after a payout the merchant's balance is exactly zero, including a batch where rounding differs.
 
-### M19. Check it against the bank (day 5)
-- **Why:** this is the point of the whole project: did the bank really pay for those gateway payments?
-- **Build:** a bank file generated from gateway payments, with a few problems put in on purpose, then a recon run.
-- **Learn:** testing a flow across two systems, finding a problem by following one trace.
-- **Done when:** clean payments match, and each planted problem becomes the right kind of break.
-
-### M20. Break it, then show it (day 6)
-- **Build:** failure tests (kill the adapter, stop Kafka, replay every event), one-command demo, both READMEs,
-  CV line and new interview questions.
-- **Done when:** after every failure the totals in the gateway and the ledger are equal, and the demo runs on an
-  empty database.
-
-Day 7 is spare: catch-up and interview revision.
+### M17. Check the bank, break it, show it (days 4–5)
+- **Why:** the point of the project: did the bank really pay for those gateway payments?
+- **Build:** a bank file made from gateway payments with planted problems, then a recon run; failure tests (kill the
+  adapter, replay every event); one-command demo, both READMEs, CV line, interview questions.
+- **Learn:** testing one flow across two systems.
+- **Done when:** each planted problem becomes the right kind of break, gateway and ledger totals are equal after every
+  failure, and the demo runs on an empty database.
 
 ---
 
