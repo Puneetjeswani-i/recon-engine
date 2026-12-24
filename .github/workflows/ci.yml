@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'm*-step*']   # main, and my milestone step branches (tested before merging)
   pull_request:
   workflow_dispatch:
 
